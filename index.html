@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="39">
+<meta name="app-ver" content="40">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -33,8 +33,8 @@
   var d; try{ d = JSON.parse(localStorage.getItem('wx.design') || 'null'); }catch(e){}
   window.applyDesign = function(d){
     var h = document.documentElement;
-    if(d === 'edel' || d === 'clean') h.setAttribute('data-design', d); else h.removeAttribute('data-design');
-    var f = {edel: 'family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600', clean: 'family=Inter:wght@200;400;500;600'}[d];
+    if(d === 'edel' || d === 'clean' || d === 'atmo') h.setAttribute('data-design', d); else h.removeAttribute('data-design');
+    var f = {edel: 'family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600', clean: 'family=Inter:wght@200;400;500;600', atmo: 'family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600'}[d];
     if(f && !document.getElementById('font-' + d)){
       var l = document.createElement('link'); l.id = 'font-' + d; l.rel = 'stylesheet';
       l.href = 'https://fonts.googleapis.com/css2?' + f + '&display=swap'; document.head.appendChild(l);
@@ -76,7 +76,9 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <div id="nowCond" class="now-cond">Lade Vorhersage …</div>
       <div id="nowMeta" class="now-meta"></div>
     </div>
+    <svg id="nowFan" class="now-fan" viewBox="0 0 240 150" preserveAspectRatio="none" role="img" aria-label="Temperatur der nächsten 24 Stunden, alle Modelle"></svg>
   </div>
+  <p id="fanNote" class="fan-note"></p>
   <p id="summary" class="summary"></p>
   <div id="nowcast" class="nowcast" hidden></div>
   <p id="wear" class="wear" hidden></p>
@@ -273,7 +275,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
   <form method="dialog" class="sheet-head"><h2>Einstellungen</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
   <h3 class="set-h">Design</h3>
   <div class="seg design-seg" id="designSeg" role="group" aria-label="Design">
-    <button type="button" data-design="">Standard</button><button type="button" data-design="edel">Edel</button><button type="button" data-design="clean">Clean</button>
+    <button type="button" data-design="">Standard</button><button type="button" data-design="edel">Edel</button><button type="button" data-design="clean">Clean</button><button type="button" data-design="atmo">Atmosphäre</button>
   </div>
   <p class="hint" id="designHint"></p>
   <h3 class="set-h">Startseite</h3>

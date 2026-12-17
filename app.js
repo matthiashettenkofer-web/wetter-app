@@ -657,8 +657,10 @@ function render(raw){
   const uvT = d.uv?.dmax[todayIdx];
   $('nowMeta').textContent = `Gefühlt ${r0(nowS.feel)}° · Heute ${r0(today.min)}° bis ${r0(today.max)}° · Wind ${r0(nowS.wind)} km/h ${compass(nowS.dir)}${uvT != null ? ` · UV bis ${uvCat(uvT).n}` : ''}`;
   $('hero').className = 'hero ' + skyClass(c.k, nowS.day);
-  document.querySelector('meta[name=theme-color]').content = design === 'edel' ? '#141822' : design === 'clean' ? '#ffffff' : nowS.day ? '#2a6fb8' : '#0b1430';
+  document.documentElement.dataset.sky = skyClass(c.k, nowS.day).slice(4);   // Himmel für das Design „Atmosphäre“
+  document.querySelector('meta[name=theme-color]').content = design === 'edel' ? '#141822' : design === 'clean' ? '#ffffff' : design === 'atmo' ? (getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim() || '#2f4a6a') : nowS.day ? '#2a6fb8' : '#0b1430';
   $('summary').textContent = summary(d, i0);
+  renderFan(d, i0);
   $('meanLabel').textContent = weighted ? 'gewichtetes Mittel der Modelle (Regionalmodelle zählen in den ersten 48 Stunden doppelt, danach ECMWF)' : 'Mittel aller Modelle';
   let st = stampText(raw);
   if(d.filtered) st += ` · Ansicht: ${d.models.map(id => MODELS.find(m => m.id === id).name).join(', ')}`;
@@ -763,6 +765,34 @@ function stickDays(svg){
   }
 }
 document.addEventListener('scroll', e => { const svg = e.target.firstElementChild; if(svg?._days) stickDays(svg); }, {capture: true, passive: true});
+
+/* ----- Modellfächer im Kopf (Design „Atmosphäre“): alle Modellkurven der nächsten 24 Stunden ----- */
+function renderFan(d, i0){
+  const svg = $('nowFan'), note = $('fanNote');
+  if(design !== 'atmo'){ svg.innerHTML = ''; note.textContent = ''; return; }
+  const N = Math.min(25, d.times.length - i0);
+  const S = []; for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
+  const per = d.models.map((_, m) => S.map(s => s.per[m] ?? null));
+  const all = per.flat().filter(v => v != null);
+  if(!all.length){ svg.innerHTML = ''; note.textContent = ''; return; }
+  const W = 240, H = 150, lo = Math.min(...all) - 1, hi = Math.max(...all) + 1;
+  const x = k => k / (N - 1) * W, y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24);
+  const line = a => { let p = '', pen = false; a.forEach((v, k) => { if(v == null){ pen = false; return; } p += (pen ? 'L' : 'M') + x(k).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }); return p; };
+  const mx = S.map(s => s.tmax), mn = S.map(s => s.tmin);
+  let o = `<defs><linearGradient id="fanG" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset=".3" stop-color="currentColor" stop-opacity=".2"/><stop offset="1" stop-color="currentColor" stop-opacity=".3"/></linearGradient></defs>`;
+  if(mx.every(v => v != null)) o += `<path d="${line(mx)}L${mn.map((v, k) => x(k).toFixed(1) + ',' + y(v).toFixed(1)).reverse().join('L')}Z" fill="url(#fanG)"/>`;
+  per.forEach(a => { o += `<path d="${line(a)}" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1" vector-effect="non-scaling-stroke"/>`; });
+  o += `<path d="${line(S.map(s => s.t))}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  svg.innerHTML = o;
+  // Satz zur Einigkeit: nächster Morgen (6 Uhr) oder Nachmittag (15 Uhr), mindestens 6 Stunden voraus
+  let k = -1; for(let j = 6; j < N; j++){ const h = hh(d.times[i0 + j]); if(h === '06' || h === '15'){ k = j; break; } }
+  if(k < 0){ note.textContent = ''; return; }
+  const vs = per.map(a => a[k]).filter(v => v != null), same = d.times[i0 + k].slice(0, 10) === d.times[i0].slice(0, 10);
+  const when = (same ? 'heute ' : 'morgen ') + (hh(d.times[i0 + k]) === '06' ? 'früh' : 'Nachmittag');
+  const a = Math.min(...vs), b = Math.max(...vs);
+  note.textContent = b - a < 1.5 ? `Die ${vs.length} Modelle sind sich einig: ${when} ${r0(S[k].t)} Grad.`
+    : `Die ${vs.length} Modelle liegen ${when} zwischen ${r0(a)} und ${r0(b)} Grad.`;
+}
 
 /* ----- 48-Stunden-Diagramm ----- */
 function drawHours(d, i0){
@@ -1475,7 +1505,7 @@ $('modelList').addEventListener('change', e => {
   store.set('wx.models', modelOn);
 });
 /* Design wählen */
-const DESIGN_TXT = {'': 'Farbiger Himmel je nach Wetter, hell oder dunkel wie das iPhone.', edel: 'Dunkel mit Elfenbein und Champagner-Gold, klassische Schrift für große Zahlen.', clean: 'Weiß und schlicht, dünne Schrift, Linien statt Kästen.'};
+const DESIGN_TXT = {'': 'Farbiger Himmel je nach Wetter, hell oder dunkel wie das iPhone.', edel: 'Dunkel mit Elfenbein und Champagner-Gold, klassische Schrift für große Zahlen.', clean: 'Weiß und schlicht, dünne Schrift, Linien statt Kästen.', atmo: 'Der ganze Bildschirm in der Farbe des Himmels, mit Modellfächer: alle Modellkurven der nächsten 24 Stunden.'};
 function showDesign(){
   document.querySelectorAll('#designSeg button').forEach(b => b.classList.toggle('on', b.dataset.design === design));
   $('designHint').textContent = DESIGN_TXT[design] || '';
@@ -3332,7 +3362,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 39;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 40;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';

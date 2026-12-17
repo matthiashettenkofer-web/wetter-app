@@ -627,4 +627,7 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 
 /* ----- Design-Wahl in den Einstellungen ----- */
 .design-seg{display:flex;width:100%;max-width:420px}
-.design-seg button{flex:1}
+.design-seg button{flex:1 1 auto;min-width:0;padding-inline:8px}
+
+/* Modellfächer und Einigkeits-Satz: nur im Design „Atmosphäre“ sichtbar (themes.css) */
+.now-fan,.fan-note{display:none}

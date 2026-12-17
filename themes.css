@@ -94,3 +94,78 @@ html[data-design=clean].app-mode .dock button.on{color:var(--ink);background:var
 /* Clean auf dem iPhone: die Statusleiste (Uhr, Akku) ist weiß – darunter ein dunkler Streifen, damit sie lesbar bleibt */
 html[data-design=clean].ios-app .hero,
 html[data-design=clean].ios-app .mini-bar{background:linear-gradient(#111214 0,#111214 env(safe-area-inset-top,0px),#fff env(safe-area-inset-top,0px))!important}
+
+/* ---------- Atmosphäre ----------
+   Der ganze Bildschirm ist der Himmel (Farbe je Wetterlage über html[data-sky]), Inhalte liegen getönt darüber.
+   Unschärfe (backdrop-filter) nur auf den schwebenden Leisten – auf den Karten würde sie das Scrollen auf dem iPhone bremsen. */
+html[data-design=atmo]{
+  --sky1:#2f4a6a;--sky2:#58789c;--sky3:#8d9fb4;--glow:rgba(255,255,255,.22);--glow2:rgba(140,180,255,.2);
+  --ink:#ffffff;--mute:rgba(255,255,255,.76);--line:rgba(255,255,255,.18);--soft:rgba(255,255,255,.12);
+  --card:#22374f;--glass:rgba(12,26,46,.26);--bar:color-mix(in srgb,var(--sky1) 86%,transparent);--edge:rgba(255,255,255,.16);
+  --rain:#86c8ff;--temp:#ffbf85;--night:rgba(0,0,0,.08);color-scheme:dark}
+html[data-design=atmo][data-sky=day-clear]{--sky1:#3f93e4;--sky2:#8fc5f5;--sky3:#ddeefe;--glow:rgba(255,226,150,.75);--glow2:rgba(255,255,255,.55);
+  --ink:#0f2740;--mute:rgba(15,39,64,.68);--line:rgba(15,39,64,.13);--soft:rgba(15,39,64,.07);
+  --card:#eef6fe;--glass:rgba(255,255,255,.42);--bar:rgba(244,250,255,.88);--edge:rgba(255,255,255,.7);--rain:#1d68cf;--temp:#d9711f;--night:rgba(15,39,64,.05);color-scheme:light}
+html[data-design=atmo][data-sky=day-snow]{--sky1:#6f86a6;--sky2:#a8b9cf;--sky3:#e4ebf3;--glow:rgba(255,255,255,.6);--glow2:rgba(255,255,255,.4);
+  --ink:#16263b;--mute:rgba(22,38,59,.68);--line:rgba(22,38,59,.13);--soft:rgba(22,38,59,.07);
+  --card:#eef2f7;--glass:rgba(255,255,255,.45);--bar:rgba(244,247,251,.88);--edge:rgba(255,255,255,.7);--rain:#2a62b8;--temp:#c9661c;--night:rgba(22,38,59,.05);color-scheme:light}
+html[data-design=atmo][data-sky=day-cloud]{--sky1:#2f4a6a;--sky2:#58789c;--sky3:#97a8bb;--glow:rgba(255,214,170,.35)}
+html[data-design=atmo][data-sky=day-rain]{--sky1:#22364d;--sky2:#3d5873;--sky3:#6c8197;--glow:rgba(170,200,230,.22)}
+html[data-design=atmo][data-sky=day-storm]{--sky1:#1d2036;--sky2:#363b5e;--sky3:#62678b;--glow:rgba(190,170,255,.22)}
+html[data-design=atmo][data-sky=night-clear]{--sky1:#070e26;--sky2:#172650;--sky3:#34457a;--glow:rgba(150,170,255,.25);--glow2:rgba(90,120,220,.2);--card:#16223f}
+html[data-design=atmo][data-sky^=night-]:not([data-sky=night-clear]){--sky1:#0c1321;--sky2:#1d2941;--sky3:#36435f;--glow:rgba(150,170,220,.16);--card:#1a2436}
+html[data-design=atmo] body{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-optical-sizing:auto;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--sky1)}
+html[data-design=atmo] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 40% at 85% 6%,var(--glow),transparent 70%),radial-gradient(70% 45% at 0% 72%,var(--glow2),transparent 70%),
+  linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 55%,var(--sky3) 100%)}
+html[data-design=atmo] .hero,
+html[data-design=atmo] [class*="sky-"]{background:transparent!important;color:var(--ink)}
+html[data-design=atmo] .now{position:relative;align-items:flex-start}
+/* nur optisch verstecken: display:none würde die Farbverläufe (defs) abschalten, die auch die Symbole der Tagesliste nutzen */
+html[data-design=atmo] .now-icon{position:absolute;width:1px;height:1px;overflow:hidden;visibility:hidden;pointer-events:none}
+html[data-design=atmo] .now-temp{font-size:118px;font-weight:300;letter-spacing:-.06em;line-height:1;margin-left:-4px}
+html[data-design=atmo] .now-cond{font-size:21px;font-weight:500;margin-top:4px}
+html[data-design=atmo] .now-meta{color:var(--mute);opacity:1}
+html[data-design=atmo] .now-fan{display:block;position:absolute;right:0;top:6px;width:56%;height:108px;color:var(--ink);pointer-events:none}
+html[data-design=atmo] .fan-note{display:block;max-width:1000px;margin:10px auto 0;font-size:14px;line-height:1.4;color:var(--mute)}
+html[data-design=atmo] .fan-note:empty{display:none}
+html[data-design=atmo] .fan-note::before{content:"";display:inline-block;width:18px;height:2px;border-radius:1px;background:currentColor;vertical-align:middle;margin-right:8px}
+html[data-design=atmo] .summary,
+html[data-design=atmo] .nowcast{background:var(--glass);border:1px solid var(--edge);border-radius:22px;padding:14px 16px;font-size:17px;font-weight:500;color:var(--ink)}
+html[data-design=atmo] .stamp{color:var(--mute);opacity:1}
+html[data-design=atmo] .icon-btn{background:var(--glass);border:1px solid var(--edge);color:var(--ink)}
+html[data-design=atmo] #locBtn{color:var(--ink);font-weight:600}
+html[data-design=atmo] h2{font-weight:600;letter-spacing:-.01em}
+html[data-design=atmo] .card,
+html[data-design=atmo] .tile{background:var(--glass);border:1px solid var(--edge);box-shadow:none;border-radius:26px;color:var(--ink)}
+html[data-design=atmo] .tile{border-radius:20px}
+html[data-design=atmo] .card-sub,
+html[data-design=atmo] .hint,
+html[data-design=atmo] .tile small,
+html[data-design=atmo] .tile-l{color:var(--mute)}
+html[data-design=atmo] .tile-l{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:500}
+html[data-design=atmo] .seg,
+html[data-design=atmo] .tabs{background:var(--soft)}
+html[data-design=atmo] .tab{background:none;color:var(--mute)}
+html[data-design=atmo] .seg button{color:var(--mute)}
+html[data-design=atmo] .seg button.on,
+html[data-design=atmo] .tab.on,
+html[data-design=atmo] .chip.on{background:var(--ink)!important;color:var(--sky1)!important;box-shadow:none}
+html[data-design=atmo] .seg-big{background:var(--glass);border:1px solid var(--edge);box-shadow:none}
+html[data-design=atmo] .chip{background:var(--glass);box-shadow:none;color:var(--ink)}
+/* Tagesbalken: Mittel als Verlauf kalt→warm, Spanne der Modelle als feiner Rahmen */
+html[data-design=atmo] .range{background:var(--soft);overflow:visible}
+html[data-design=atmo] .range .spread{background:none!important;opacity:1;border:1px solid var(--ink);opacity:.45;top:-3px;bottom:-3px}
+html[data-design=atmo] .day{border-top-color:var(--line)}
+/* Beschriftungen in Grafiken: kein Kasten in Kartenfarbe hinter den Zahlen */
+html[data-design=atmo] svg text[stroke="var(--card)"]{stroke:transparent}
+html[data-design=atmo] svg rect[fill^="color-mix"]{fill:var(--soft)}
+html[data-design=atmo] .sheet{background:var(--card);color:var(--ink)}
+html[data-design=atmo].app-mode .dock{background:var(--bar);border:1px solid var(--edge);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+html[data-design=atmo].app-mode .dock button{color:var(--mute)}
+html[data-design=atmo].app-mode .dock button.on{color:var(--ink);background:var(--soft)}
+html[data-design=atmo].app-mode .dock .dock-loc{background:var(--ink);color:var(--sky1);box-shadow:none}
+html[data-design=atmo] .mini-bar{background:var(--bar)!important;color:var(--ink);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+/* Gekürzte Hinweise: statt Kasten in Kartenfarbe hinter „mehr“ die zweite Zeile sanft ausblenden (Antippen klappt weiter auf) */
+html[data-design=atmo] .card .hint.clamp.more{-webkit-mask-image:linear-gradient(180deg,#000 50%,rgba(0,0,0,.25));mask-image:linear-gradient(180deg,#000 50%,rgba(0,0,0,.25))}
+html[data-design=atmo] .card .hint.clamp.more::after{display:none}
