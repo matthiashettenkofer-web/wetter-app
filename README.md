@@ -4,6 +4,9 @@ Wetter-App (PWA) für die nächsten 48 Stunden und 10 Tage. Sie zeigt mehrere We
 (DWD ICON, ECMWF, MeteoSwiss, GeoSphere Austria, Météo-France, NOAA GFS, optional UKMO, KNMI, GEM)
 und deren Mittelwert samt Streuung.
 
+- Aktueller Ort per GPS (Ortsname über BigDataCloud bzw. OpenStreetMap Nominatim), dazu gespeicherte Orte
+- Eigene Niederschlagsgrafik: Menge und Wahrscheinlichkeit aus den Ensembles von DWD ICON-EPS und ECMWF
+- Modelle einzeln oder kombiniert anzeigen (Leiste unter der Überschrift)
 - Daten: [Open-Meteo](https://open-meteo.com/) (kostenlos für nicht-kommerzielle Nutzung, CC BY 4.0), kein API-Schlüssel nötig
 - Reine statische Dateien: auf jedem HTTPS-Webspace lauffähig (z. B. GitHub Pages)
 - Auf dem Handy: Seite öffnen → „Zum Home-Bildschirm“

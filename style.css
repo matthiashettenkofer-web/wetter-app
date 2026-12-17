@@ -30,7 +30,7 @@ h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
 .sky-night-clear{background:linear-gradient(170deg,#0b1430 0%,#1b2a55 60%,#34467a 100%)}
 .sky-night-cloud,.sky-night-rain,.sky-night-snow,.sky-night-storm{background:linear-gradient(170deg,#111827 0%,#23304a 60%,#3a4865 100%)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:1000px;margin:0 auto}
-.loc{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.16);border:0;border-radius:999px;padding:10px 14px 10px 16px;font-weight:700;font-size:17px;min-height:44px;color:#fff}
+.loc{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:0;border-radius:999px;padding:10px 14px 10px 16px;font-weight:700;font-size:17px;min-height:44px;color:#fff}
 .tools{display:flex;gap:6px}
 .icon-btn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);display:grid;place-items:center;color:#fff}
 .icon-btn.dark{background:var(--line);color:var(--ink);font-size:18px}
@@ -53,7 +53,16 @@ main{max-width:1000px;margin:0 auto;padding:16px max(12px,env(safe-area-inset-le
 .hint{color:var(--mute);font-size:13px;margin:10px 0 0}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chart-wrap{margin:0 -16px;padding:0 16px;scrollbar-width:thin}
-.hour-chart{display:block;height:360px}
+.hour-chart{display:block;height:290px}
+.rain-chart{display:block;height:270px}
+.rain-head{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0 10px}
+.rain-head b{display:block;font-size:28px;font-weight:800;line-height:1.1;color:var(--rain)}
+.rain-head span{font-size:13px;color:var(--mute);font-weight:600}
+.chips{display:flex;gap:8px;margin:0 -12px 12px;padding:2px 12px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+.chip .dot{margin:0}
+.chip.on{border-color:var(--rain);background:var(--rain);color:#fff}
 [hidden]{display:none!important}
 .hour-chart text{font-family:inherit}
 .switch{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--mute);min-height:44px}
@@ -121,3 +130,4 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
   .dicon svg{width:34px;height:34px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.chip.on .dot{box-shadow:0 0 0 2px #fff}
