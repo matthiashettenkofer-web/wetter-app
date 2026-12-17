@@ -701,8 +701,8 @@ function drawHours(d, i0){
   const svg = $('hourChart');
   const N = Math.min(48, d.times.length - i0);
   const S = [];
-  for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
-  const step = 46, padL = 26, padR = 26, H = 282;
+  for(let k = 0; k < N; k++){ const s = hourStats(d, i0 + k); S.push({...s, pr: rainP(d, i0 + k, s)}); }
+  const step = 46, padL = 26, padR = 26, H = 370;
   const W = padL + padR + step * (N - 1);
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -771,6 +771,21 @@ function drawHours(d, i0){
     o += `<line x1="${cx}" y1="${yBot + 8}" x2="${cx}" y2="${ySun - 16}" stroke="#ffb21e" stroke-width="1.5" stroke-dasharray="2 3"/>`;
     o += `<g transform="translate(${cx} ${ySun})"><path d="M-9 4 a9 9 0 0 1 18 0z" fill="#ffc22e"/><line x1="-13" y1="4.5" x2="13" y2="4.5" stroke="#ffb21e" stroke-width="2" stroke-linecap="round"/><path d="${up ? 'M0 -14 l-4 5 h8z' : 'M0 -6 l-4 -5 h8z'}" fill="#ffb21e"/></g>`;
     o += `<text x="${cx}" y="${ySun + 24}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${t}</text>`;
+  });
+  // Niederschlag unten: Balken = Menge je Stunde (Mittel), Zahl darunter = Wahrscheinlichkeit
+  const yRT = 308, yRB = 346, yPr = 363;
+  const pMax = Math.max(2, ...S.map(s => s.p ?? 0));
+  o += `<line x1="0" y1="${yRB}" x2="${W}" y2="${yRB}" stroke="${line}"/>`;
+  o += `<text x="4" y="${yRT - 20}" font-size="11" font-weight="700" fill="${mute}">Niederschlag mm/h · Wahrscheinlichkeit</text>`;
+  S.forEach((s, k) => {
+    const wet = s.p != null && s.p >= RAIN_MM;
+    if(wet){
+      const col = s.snow > 0.05 ? 'var(--snow)' : 'var(--rain)';
+      const h = Math.max(3, Math.min(s.p, pMax) / pMax * (yRB - yRT));
+      o += `<rect x="${x(k) - 12}" y="${yRB - h}" width="24" height="${h}" rx="4" fill="${col}"/>`;
+      if(s.p >= 0.2) o += `<text x="${x(k)}" y="${yRB - h - 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${col}">${fmt1(s.p)}</text>`;
+    }
+    if(s.pr != null && s.pr >= .1) o += `<text x="${x(k)}" y="${yPr}" text-anchor="middle" font-size="11" font-weight="${s.pr >= .5 ? 800 : 600}" fill="${s.pr >= .5 ? 'var(--rain)' : mute}">${Math.round(s.pr * 100)} %</text>`;
   });
   svg.innerHTML = o;
 }

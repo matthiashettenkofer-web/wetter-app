@@ -53,7 +53,7 @@ main{max-width:1000px;margin:0 auto;padding:16px max(12px,env(safe-area-inset-le
 .hint{color:var(--mute);font-size:13px;margin:10px 0 0}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chart-wrap{margin:0 -16px;padding:0 16px;scrollbar-width:thin}
-.hour-chart{display:block;height:282px}
+.hour-chart{display:block;height:370px}
 .wind-chart{display:block;height:300px}
 .verdict{margin:0 0 8px;font-weight:700}
 .warn{display:grid;gap:10px;margin-bottom:12px}
