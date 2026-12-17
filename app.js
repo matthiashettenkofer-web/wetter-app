@@ -3119,7 +3119,7 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 28;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 29;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 $('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`;
 
 /* ================= Start ================= */
