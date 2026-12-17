@@ -3246,9 +3246,43 @@ $('moreDlg').addEventListener('click', e => {
   if(b.dataset.more === 'pro') openSheet('Modelle & Qualität', ['chips', 'agree', 'verify', 'compare']);
   else if(b.dataset.more === 'set') $('setBtn').click();
   else if(b.dataset.more === 'info') $('infoBtn').click();
+  else if(b.dataset.more === 'widget') openWidgetSheet();
 });
 
-const APP_VER = 35;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+/* ----- Widget für den Startbildschirm (Scriptable) ----- */
+const WIDGET_URL = 'widget/wetter-widget.js';
+let widgetCode = null;
+function openWidgetSheet(){
+  // Code schon beim Öffnen holen: iOS erlaubt das Kopieren nur direkt beim Tippen, nicht nach einem Netzabruf
+  if(!widgetCode) fetch(WIDGET_URL, {cache: 'no-cache'}).then(r => r.ok ? r.text() : Promise.reject()).then(t => { widgetCode = t; }).catch(() => {});
+  openSheet('Widget fürs iPhone', [], `
+    <div class="widget-help">
+      <p>Das Widget zeigt Temperatur, Wetter, Höchst- und Tiefstwert, die Regen-Ansage und eine 12-Stunden-Grafik – als gewichtetes Mittel derselben Modelle wie die App (ohne MOSMIX). Es läuft in <b>Scriptable</b>, einer kostenlosen App, die kleine JavaScript-Programme als Widget anzeigt.</p>
+      <ol>
+        <li><b>Scriptable</b> aus dem App Store laden.</li>
+        <li>Hier auf <b>Code kopieren</b> tippen.</li>
+        <li>In Scriptable oben rechts <b>+</b> tippen, den Code einfügen, oben auf den Namen tippen und <b>Wetter</b> nennen. Mit ▶︎ testen: Standortzugriff erlauben.</li>
+        <li>Auf dem Startbildschirm lange drücken → <b>Bearbeiten</b> → <b>Widget hinzufügen</b> → <b>Scriptable</b> → Größe wählen.</li>
+        <li>Das neue Widget lange drücken → <b>Widget bearbeiten</b> → bei <i>Script</i> „Wetter“ wählen, bei <i>When Interacting</i> „Open URL“.</li>
+      </ol>
+      <p><button type="button" class="btn-primary" id="widgetCopy">Code kopieren</button> <span id="widgetCopyMsg" class="hint" role="status"></span></p>
+      <p class="hint"><b>Ort festlegen</b> (Feld <i>Parameter</i> beim Bearbeiten): leer = aktueller Standort, <code>Egmating</code>, <code>Taufkirchen</code> oder <code>48.06,11.62,Name</code>. Für den Sperrbildschirm gibt es eine runde, eine rechteckige und eine Text-Variante.</p>
+      <p class="hint">iOS aktualisiert Widgets selbst, meist alle 15–30 Minuten. Ein ⚠︎ vor der Uhrzeit heißt: kein Netz, es wird der letzte Stand gezeigt. Ein Tipp auf das Widget öffnet die Wetter-App in Safari. <a href="${WIDGET_URL}" target="_blank" rel="noopener">Code ansehen</a></p>
+    </div>`);
+}
+document.addEventListener('click', async e => {
+  if(e.target.id !== 'widgetCopy') return;
+  const msg = $('widgetCopyMsg');
+  try{
+    if(widgetCode) await navigator.clipboard.writeText(widgetCode);
+    else await navigator.clipboard.write([new ClipboardItem({'text/plain': fetch(WIDGET_URL, {cache: 'no-cache'}).then(r => r.blob())})]);
+    msg.textContent = 'Kopiert ✓ – jetzt in Scriptable einfügen';
+  }catch{
+    msg.innerHTML = 'Kopieren ging nicht. Bitte <a href="' + WIDGET_URL + '" target="_blank" rel="noopener">Code öffnen</a>, alles markieren und kopieren.';
+  }
+});
+
+const APP_VER = 36;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';

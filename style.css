@@ -617,3 +617,10 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 #dayViews button{padding:4px 11px}
 .err-bar{position:fixed;left:10px;right:10px;bottom:calc(max(env(safe-area-inset-bottom,0px),10px) + 90px);z-index:3000;background:#b3261e;color:#fff;font:600 12px/1.35 system-ui,sans-serif;padding:10px 12px;border-radius:12px;white-space:pre-wrap;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .app-ver{white-space:normal}
+
+/* ----- Widget-Anleitung ----- */
+.widget-help ol{padding-left:22px;margin:8px 0 14px}
+.widget-help li{margin:6px 0}
+.widget-help code{background:var(--soft);padding:1px 6px;border-radius:6px;font-size:.92em}
+.btn-primary{border:0;border-radius:999px;background:var(--rain);color:#fff;font-weight:800;font-size:16px;padding:11px 22px;min-height:44px}
+.btn-primary:active{opacity:.8}
