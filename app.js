@@ -802,7 +802,7 @@ function drawRain(d, i0){
   // Wahrscheinlichkeit: Hilfslinien 50 % / 100 %
   [0, .5, 1].forEach(v => {
     o += `<line x1="${padL - step/2}" y1="${yPr(v)}" x2="${W - padR + step/2}" y2="${yPr(v)}" stroke="${line}" stroke-dasharray="${v === 0 ? '' : '3 4'}"/>`;
-    o += `<text x="${W - 4}" y="${yPr(v) + 4}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v * 100} %</text>`;
+    o += `<text class="yax" x="${W - 4}" y="${yPr(v) + 4}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v * 100} %</text>`;
   });
   o += `<text x="${padL - 14}" y="${yPrTop - 8}" font-size="12" font-weight="700" fill="${mute}">Wahrscheinlichkeit</text>`;
   const pts = S.map((s, k) => s.pr == null ? null : [x(k), yPr(s.pr)]).filter(Boolean);
@@ -898,7 +898,7 @@ function drawWind(d, i0){
   [50, 65, 90, 105].filter(v => v < gMax).forEach(v => {
     const c = gustCat(v);
     o += `<line x1="${padL - step/2}" y1="${y(v)}" x2="${W - padR + step/2}" y2="${y(v)}" stroke="${c.c}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
-    o += `<text x="${W - 4}" y="${y(v) - 4}" text-anchor="end" font-size="11" font-weight="800" fill="${c.c}">${v}</text>`;
+    o += `<text class="yax" x="${W - 4}" y="${y(v) - 4}" text-anchor="end" font-size="11" font-weight="800" fill="${c.c}">${v}</text>`;
   });
   o += `<line x1="${padL - step/2}" y1="${yBot}" x2="${W - padR + step/2}" y2="${yBot}" stroke="${line}"/>`;
   // Balken: breit und hell = Böen, schmal und kräftig = Mittelwind
@@ -968,7 +968,7 @@ function drawUV(d, i0){
   [3, 6, 8, 11].filter(v => v < vMax).forEach(v => {
     const c = uvCat(v);
     o += `<line x1="${padL - step/2}" y1="${y(v)}" x2="${W - padR + step/2}" y2="${y(v)}" stroke="${c.c}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
-    o += `<text x="${W - 4}" y="${y(v) - 4}" text-anchor="end" font-size="11" font-weight="800" fill="${c.c}">${v}</text>`;
+    o += `<text class="yax" x="${W - 4}" y="${y(v) - 4}" text-anchor="end" font-size="11" font-weight="800" fill="${c.c}">${v}</text>`;
   });
   o += `<line x1="${padL - step/2}" y1="${yBot}" x2="${W - padR + step/2}" y2="${yBot}" stroke="${line}"/>`;
   V.forEach((v, k) => {
@@ -1960,7 +1960,7 @@ function drawHistDays(sel, norm, nD){
     const g = Math.max(2, Math.round((hi - lo) / 5 / 2) * 2);
     for(let v = Math.ceil(lo / g) * g; v <= hi; v += g){
       o += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.6"' : 'stroke-dasharray="3 4"'}/>`;
-      o += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${mute}">${v}°</text>`;
+      o += `<text class="yax" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${mute}">${v}°</text>`;
     }
     if(norm){
       const path = k => sel.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(nD(d, k)).toFixed(1)}`).join(' ');
@@ -2045,7 +2045,7 @@ function drawHistMonths(sel, norm, nD){
     const g = (hi - lo) > 30 ? 10 : 5;
     for(let v = Math.ceil(lo / g) * g; v <= hi; v += g){
       o.s += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.6"' : 'stroke-dasharray="3 4"'}/>`;
-      o.s += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v}°</text>`;
+      o.s += `<text class="yax" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v}°</text>`;
     }
     M.forEach((m, i) => {
       const x = padL + step * (i + .5), bw = step * .44;
@@ -2076,8 +2076,8 @@ function drawHistMonths(sel, norm, nD){
       const A = M.map(m => m.t != null && m.tn != null ? m.t - m.tn : 0);
       const amax = Math.max(2, ...A.map(Math.abs)) * 1.25, y0 = (yTop + yBot) / 2, y = v => y0 - v / amax * (yBot - yTop) / 2;
       o.s += `<line x1="${padL}" y1="${y0}" x2="${W - padR}" y2="${y0}" stroke="${mute}" stroke-width="1.4"/>`;
-      o.s += `<text x="${padL - 6}" y="${y0 + 4}" text-anchor="end" font-size="10" fill="${mute}">Ø</text>`;
-      [-2, 2].forEach(v => { if(Math.abs(v) < amax){ o.s += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" stroke-dasharray="3 4"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v > 0 ? '+' : '−'}2°</text>`; } });
+      o.s += `<text class="yax" x="${padL - 6}" y="${y0 + 4}" text-anchor="end" font-size="10" fill="${mute}">Ø</text>`;
+      [-2, 2].forEach(v => { if(Math.abs(v) < amax){ o.s += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" stroke-dasharray="3 4"/><text class="yax" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v > 0 ? '+' : '−'}2°</text>`; } });
       M.forEach((m, i) => {
         const a = A[i], x = padL + step * (i + .5), bw = step * .56;
         o.s += `<rect x="${x - bw / 2}" y="${Math.min(y(a), y0)}" width="${bw}" height="${Math.max(1.5, Math.abs(y(a) - y0))}" rx="4" fill="${a >= 0 ? '#e8463a' : '#3d7be0'}" opacity="${m.full ? 1 : .55}"/>`;
@@ -2115,7 +2115,7 @@ function drawHistMonths(sel, norm, nD){
 
 /* 12 Monate: jeder Tag als schmaler Balken (Tiefst bis Höchst), zum Wischen */
 function drawHistYearDays(sel, norm, nD){
-  const svg = $('histD'), n = sel.length, step = 9, padL = 30, padR = 32;
+  const svg = $('histD'), n = sel.length, step = 9, padL = 30, padR = 10;
   const W = padL + padR + step * n, H = 250, yTop = 16, yBot = 206;
   const {mute, line} = chartBase(svg, W, H);
   const vals = sel.flatMap(d => [d.tx, d.tn]).filter(v => v != null);
@@ -2125,8 +2125,7 @@ function drawHistYearDays(sel, norm, nD){
   const g = (hi - lo) > 30 ? 10 : 5;
   for(let v = Math.ceil(lo / g) * g; v <= hi; v += g){
     o += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.6"' : 'stroke-dasharray="3 4"'}/>`;
-    o += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v}°</text>`;
-    o += `<text x="${W - padR + 6}" y="${y(v) + 4}" font-size="10" fill="${mute}">${v}°</text>`;
+    o += `<text class="yax" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v}°</text>`;
   }
   sel.forEach((d, i) => {
     const dt = dateOf(d.t);
@@ -2145,7 +2144,7 @@ function drawHistYearDays(sel, norm, nD){
   }
   svg.innerHTML = o;
   const wrap = svg.parentElement; wrap.scrollLeft = wrap.scrollWidth;   // neueste Tage zuerst sichtbar
-  $('histDHint').textContent = `Jeder Balken ist ein Tag: Tiefst- bis Höchstwert, Farbe nach Tagesmittel. Zum Zurückblättern nach rechts wischen.${norm ? ' Gestrichelt: mittlere Höchst- und Tiefstwerte 1991–2020.' : ''}`;
+  $('histDHint').textContent = `Jeder Balken ist ein Tag: Tiefst- bis Höchstwert, Farbe nach Tagesmittel. Zum Zurückblättern nach rechts wischen, die Skala bleibt stehen.${norm ? ' Gestrichelt: mittlere Höchst- und Tiefstwerte 1991–2020.' : ''}`;
 }
 /* Tagesliste: 7/30 Tage als eine Tabelle, 12 Monate nach Monaten aufklappbar (neueste zuerst) */
 function renderDayList(sel, nD){
@@ -2376,3 +2375,58 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 }
+
+/* ---------- Feste Achsen: Skalenbeschriftung bleibt beim seitlichen Wischen stehen ---------- */
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const pin = svg => {
+    const wrap = svg.parentElement;
+    let host = wrap.parentElement;
+    if(!host.classList.contains('pin-host')){
+      host = document.createElement('div'); host.className = 'pin-host';
+      wrap.before(host); host.append(wrap);
+    }
+    host.querySelectorAll('.axis-pin').forEach(e => e.remove());
+    const vb = svg.viewBox.baseVal, W = vb?.width, H = vb?.height;
+    const labels = [...svg.querySelectorAll('text.yax')];
+    if(!W || !H || !labels.length || svg.getBoundingClientRect().width <= 0) return;
+    const s = svg.getBoundingClientRect().width / W;      // Pixel je SVG-Einheit
+    const pad = parseFloat(getComputedStyle(wrap).paddingLeft) || 0;
+    const groups = {l: [], r: []};
+    labels.forEach(t => groups[t.getBBox().x + t.getBBox().width / 2 < W / 2 ? 'l' : 'r'].push(t));
+    const bg = getComputedStyle(host.closest('.card') || document.body).backgroundColor || 'transparent';
+    const make = (side, list) => {
+      if(!list.length) return;
+      const boxes = list.map(t => t.getBBox());
+      const x0 = Math.min(...boxes.map(b => b.x)) - 4, x1 = Math.max(...boxes.map(b => b.x + b.width)) + 4;
+      const o = document.createElementNS(NS, 'svg');
+      o.setAttribute('class', `axis-pin axis-${side}`);
+      o.setAttribute('aria-hidden', 'true');
+      const ux = side === 'l' ? -pad / s : x0, uw = side === 'l' ? x1 + pad / s : W - x0 + pad / s;
+      o.setAttribute('viewBox', `${ux} 0 ${uw} ${H}`);
+      o.setAttribute('width', uw * s); o.setAttribute('height', H * s);
+      const fade = 10 / s, gid = `pf${side}${Math.random().toString(36).slice(2, 7)}`;
+      const gx = side === 'l' ? `x1="0" x2="1"` : `x1="1" x2="0"`;
+      o.innerHTML = `<defs><linearGradient id="${gid}" ${gx}><stop offset="0" stop-color="${bg}"/><stop offset="${Math.max(0, 1 - fade / uw)}" stop-color="${bg}" stop-opacity=".92"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient></defs>`
+        + `<rect x="${ux}" y="0" width="${uw}" height="${H}" fill="url(#${gid})"/>` + list.map(t => t.outerHTML).join('');
+      host.append(o);
+    };
+    make('l', groups.l); make('r', groups.r);
+    update(host);
+  };
+  const update = host => {
+    const wrap = host.querySelector('.chart-wrap'); if(!wrap) return;
+    const max = wrap.scrollWidth - wrap.clientWidth;
+    const l = host.querySelector('.axis-l'), r = host.querySelector('.axis-r');
+    if(l) l.style.visibility = max > 1 && wrap.scrollLeft > 2 ? 'visible' : 'hidden';
+    if(r) r.style.visibility = max > 1 && wrap.scrollLeft < max - 2 ? 'visible' : 'hidden';
+  };
+  const queue = new Set(); let raf = 0;
+  const later = svg => { queue.add(svg); if(!raf) raf = requestAnimationFrame(() => { raf = 0; queue.forEach(pin); queue.clear(); }); };
+  document.querySelectorAll('.chart-wrap > svg').forEach(svg => {
+    new MutationObserver(() => later(svg)).observe(svg, {childList: true});
+    svg.parentElement.addEventListener('scroll', () => update(svg.parentElement.parentElement), {passive: true});
+    if(window.ResizeObserver) new ResizeObserver(() => later(svg)).observe(svg.parentElement);
+    later(svg);
+  });
+})();

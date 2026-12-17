@@ -9,7 +9,7 @@ und deren Mittelwert samt Streuung.
 - DWD MOSMIX (statistisch korrigierte Stationsvorhersage, über Bright Sky) als zusätzliche Quelle
 - Amtliche Unwetterwarnungen des DWD für die Gemeinde (über Bright Sky), farbig nach Warnstufe
 - Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
-- Rückblick (eigener Reiter): 7 Tage, 30 Tage, 12 Monate mit echten Temperaturen (Monats- und Tagesgrafik), Abweichung vom Mittel 1991–2020 und Tagesliste (nach Monaten aufklappbar) (Open-Meteo Historical Weather API: ERA5/ERA5-Land, ECMWF-IFS-Analysen)
+- Rückblick (eigener Reiter): 7 Tage, 30 Tage, 12 Monate mit echten Temperaturen (Monats- und Tagesgrafik), Abweichung vom Mittel 1991–2020 und Tagesliste (nach Monaten aufklappbar); Skalen der wischbaren Grafiken bleiben beim Scrollen stehen (Open-Meteo Historical Weather API: ERA5/ERA5-Land, ECMWF-IFS-Analysen)
 - Karten mit Gruppe „Vorhersage“: ICON-Modellkarten des DWD (Niederschlag, Wetter, Temperatur, Wind, Luftdruck) bis 72 Stunden
 - Reihenfolge der Bereiche in den Einstellungen festlegbar, Bereiche ausblendbar
 - Pollenflug: Gefahrenindex des DWD (heute bis übermorgen, Region automatisch oder wählbar), sonst CAMS-Pollen über Open-Meteo; DWD-Pollenkarte in den Vorhersagekarten
