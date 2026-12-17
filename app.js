@@ -1390,7 +1390,7 @@ const MAPS = {
     hint: 'Niederschlag je Stunde aus dem Modell ICON-EU des DWD (Gitter ca. 7 km), bis 3 Tage voraus. Ein Modellbild, keine Messung: Lage und Stärke einzelner Schauer sind unsicher, großräumiger Regen wird gut getroffen.'
   },
   f_rain24: {
-    group: 'fc', name: 'Regen 24 h', model: 'ICON-EU', step: 6, align: true, opacity: .85,
+    group: 'fc', name: 'Tagessumme', model: 'ICON-EU', step: 6, align: true, opacity: .85,
     cand: ['dwd:Icon-eu_reg00625_fd_sl_TOTPREC24H', 'dwd:Icon_reg025_fd_sl_TOTPREC24H'],
     hint: 'Niederschlagssumme der jeweils letzten 24 Stunden aus ICON-EU. Gut, um zu sehen, wo es über einen ganzen Tag viel regnet oder schneit (Schnee als Wassermenge in mm).'
   },
