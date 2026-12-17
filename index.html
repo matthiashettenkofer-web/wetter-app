@@ -42,9 +42,25 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
 </header>
 
 <main>
-  <section id="warn" class="warn" aria-label="Amtliche Warnungen des Deutschen Wetterdienstes" aria-live="polite"></section>
-  <nav class="chips scroll" id="chips" aria-label="Wettermodelle auswählen"></nav>
-  <section class="card" aria-labelledby="h48">
+  <div class="views" id="views"><div class="seg seg-big" role="tablist" aria-label="Ansicht"><button role="tab" data-view="fc">Vorhersage</button><button role="tab" data-view="hist">Rückblick</button></div></div>
+
+  <section id="history" class="card" aria-labelledby="hhist" hidden>
+    <div class="card-head"><h2 id="hhist">Rückblick</h2>
+      <div class="seg" id="histPeriods" role="tablist" aria-label="Zeitraum"><button role="tab" data-hp="7">7 Tage</button><button role="tab" data-hp="30">30 Tage</button><button role="tab" data-hp="12">12 Monate</button></div>
+    </div>
+    <div id="histTiles" class="hist-tiles"></div>
+    <h3 class="hist-h">Temperatur</h3>
+    <div class="scroll chart-wrap"><svg id="histT" class="hist-chart" role="img" aria-label="Temperatur im Rückblick"></svg></div>
+    <p class="hint" id="histTHint"></p>
+    <h3 class="hist-h">Niederschlag</h3>
+    <div class="scroll chart-wrap"><svg id="histP" class="hist-chart" role="img" aria-label="Niederschlag im Rückblick"></svg></div>
+    <p class="hint" id="histPHint"></p>
+    <p class="hint" id="histSrc"></p>
+  </section>
+
+  <section id="warn" data-sec="warn" class="warn" aria-label="Amtliche Warnungen des Deutschen Wetterdienstes" aria-live="polite"></section>
+  <nav data-sec="chips" class="chips scroll" id="chips" aria-label="Wettermodelle auswählen"></nav>
+  <section class="card" data-sec="hours" aria-labelledby="h48">
     <div class="card-head">
       <h2 id="h48">Nächste 48 Stunden</h2>
       <label class="switch" id="modelSwitch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
@@ -78,17 +94,18 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     </div>
   </section>
 
-  <section class="card" aria-labelledby="hmap">
+  <section class="card" data-sec="maps" aria-labelledby="hmap">
     <div class="card-head"><h2 id="hmap">Karten vom DWD</h2></div>
-    <div class="tabs" id="mapTabs" role="tablist" aria-label="Kartenart">
-      <button class="tab" role="tab" data-map="radar">Niederschlag</button><button class="tab" role="tab" data-map="sat">Wolken</button><button class="tab" role="tab" data-map="warn">Warnungen</button><button class="tab" role="tab" data-map="lightning">Blitze</button>
+    <div class="map-groups">
+      <div class="seg" id="mapGroups" role="tablist" aria-label="Kartengruppe"><button role="tab" data-mgroup="now">Aktuell</button><button role="tab" data-mgroup="fc">Vorhersage</button></div>
     </div>
+    <div class="tabs" id="mapTabs" role="tablist" aria-label="Kartenart"></div>
     <div class="map-wrap">
       <div id="map" class="map" role="img" aria-label="Wetterkarte"></div>
       <div id="mapMsg" class="map-msg" hidden></div>
     </div>
     <div class="map-bar" id="mapBar" hidden>
-      <button id="mapPlay" class="map-play" aria-label="Abspielen" disabled>▶</button>
+      <button id="mapPlay" class="map-play" aria-label="Abspielen">▶</button>
       <div class="map-slider">
         <input type="range" id="mapTime" min="0" max="0" value="0" aria-label="Zeitpunkt">
         <div class="map-scale"><span id="mapFrom"></span><span class="map-now" id="mapNow">jetzt</span><span id="mapTo"></span></div>
@@ -99,7 +116,7 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     <p class="hint" id="mapHint"></p>
   </section>
 
-  <section class="card" aria-labelledby="h10">
+  <section class="card" data-sec="days" aria-labelledby="h10">
     <div class="card-head"><h2 id="h10">Nächste Tage</h2>
       <div class="seg" id="dayViews" role="tablist" aria-label="Tagesansicht">
         <button role="tab" data-dview="list">Liste</button><button role="tab" data-dview="strip">Verlauf</button>
@@ -110,7 +127,7 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     <p class="hint" id="dayHint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen. Ab Tag 11 nur noch Tendenz: So weit rechnet praktisch nur noch ECMWF.</p>
   </section>
 
-  <section class="card" aria-labelledby="hcmp">
+  <section class="card" data-sec="agree" aria-labelledby="hcmp">
     <div class="card-head"><h2 id="hcmp">Wie einig sind sich die Modelle?</h2></div>
     <div id="agree" class="agree"></div>
   </section>
@@ -138,7 +155,12 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
 </dialog>
 
 <dialog id="setDlg" class="sheet">
-  <form method="dialog" class="sheet-head"><h2>Wettermodelle</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <form method="dialog" class="sheet-head"><h2>Einstellungen</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <h3 class="set-h">Reihenfolge der Bereiche</h3>
+  <p class="hint" style="margin-top:0">Mit den Pfeilen verschieben, mit dem Häkchen ein- oder ausblenden.</p>
+  <ul id="orderList" class="order-list"></ul>
+  <button id="orderReset" class="link-btn" type="button">Standard-Reihenfolge</button>
+  <h3 class="set-h">Wettermodelle</h3>
   <p class="hint">Welche Modelle sollen geladen werden? Welche davon angezeigt werden, wählst du direkt über die Leiste unter der Überschrift. Regionale Modelle (MeteoSwiss, GeoSphere) sind für Südbayern besonders fein aufgelöst, reichen aber nur wenige Tage weit.</p>
   <label class="switch weight-switch"><input type="checkbox" id="weighted"> Gewichtetes Mittel</label>
   <p class="hint" style="margin-top:0">Bessere Modelle zählen mehr: in den ersten 48 Stunden die fein aufgelösten Regionalmodelle (DWD ICON, MeteoSwiss, GeoSphere), danach ECMWF. NOAA GFS zählt nur halb. Die Gewichte stehen bei jedem Modell (bis 48 h / danach).</p>

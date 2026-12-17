@@ -639,6 +639,7 @@ function render(raw){
   if(dayView === 'strip') renderStrip(d, todayStr); else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
   mapSetLoc(loc);
+  if(view === 'hist') loadHist();
 }
 
 /* Kurzfazit in einem Satz */
@@ -1261,8 +1262,8 @@ const openInfo = () => { renderInfo(); if($('setDlg').open) $('setDlg').close();
 $('infoBtn').addEventListener('click', openInfo);
 $('infoLink').addEventListener('click', openInfo);
 $('infoLink2').addEventListener('click', openInfo);
-$('setBtn').addEventListener('click', () => { renderModels(); $('weighted').checked = weighted; $('setDlg').showModal(); });
-$('refreshBtn').addEventListener('click', () => { load(true); refreshMap(); });
+$('setBtn').addEventListener('click', () => { renderModels(); renderOrder(); $('weighted').checked = weighted; $('setDlg').showModal(); });
+$('refreshBtn').addEventListener('click', () => { load(true); refreshMap(); if(view === 'hist') loadHist(true); });
 $('showModels').addEventListener('change', () => { store.set('wx.showModels', $('showModels').checked); if(data) render(data); });
 $('favList').addEventListener('click', e => {
   const p = e.target.closest('[data-i]'), dl = e.target.closest('[data-del]');
@@ -1345,41 +1346,69 @@ document.addEventListener('visibilitychange', () => {
    WMS (Web Map Service): Der DWD-Server rechnet für einen Kartenausschnitt (BBOX), eine Größe
    und optional eine Zeit (TIME) ein fertiges Bild. Wir holen pro Zeitschritt ein Bild für den
    sichtbaren Ausschnitt und legen es mit Leaflet über eine Grundkarte des BKG.
-   Ebenen-Namen ändert der DWD gelegentlich, daher gibt es je Karte mehrere Kandidaten:
-   der erste, dessen Probebild lädt, wird genommen. */
+   Zwei Gruppen: „Aktuell“ (Radar, Satellit, Warnungen, Blitze) und „Vorhersage“ (ICON-Modellkarten).
+   Ebenen-Namen ändert der DWD gelegentlich, daher gibt es je Karte mehrere Kandidaten. */
 const DWD_WMS = 'https://maps.dwd.de/geoserver/dwd/wms';
 const BKG_WMS = 'https://sgx.geodatenzentrum.de/wms_topplus_open';
 const LEAFLET = {
   js:  ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',  'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='],
   css: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=']
 };
+const FC_HOURS = 72;   // so weit reichen die Vorhersagekarten
 const MAPS = {
   radar: {
-    name: 'Niederschlag', anim: true, step: 5, past: 24, opacity: .85,
+    group: 'now', name: 'Niederschlag', anim: true, step: 5, past: 24, opacity: .85,
     cand: ['dwd:Radar_rv_product_1x1km_ger', 'dwd:Niederschlagsradar', 'dwd:RX-Produkt'],
     fc:   ['dwd:WN-Produkt', 'dwd:FX-Produkt'],   // Radar-Vorhersage (Nowcasting) bis 2 Stunden
-    hint: 'Radarbild des DWD, alle 5 Minuten neu, für die letzten 2 Stunden. Rechts von „jetzt“ folgt die Radar-Vorhersage des DWD (Nowcasting): das aktuelle Regenfeld wird mit seiner Zugrichtung bis zu 2 Stunden fortgeschrieben. Gut für die Frage „Wann kommt der Schauer?“, ungenau bei Gewittern, die neu entstehen.'
+    hint: 'Radarbild des DWD, alle 5 Minuten neu, für die letzten 2 Stunden. Rechts von „jetzt“ folgt die Radar-Vorhersage des DWD (Nowcasting): das aktuelle Regenfeld wird mit seiner Zugrichtung bis zu 2 Stunden fortgeschrieben. Für längere Zeiträume: Gruppe „Vorhersage“.'
   },
   sat: {
-    name: 'Wolken', anim: true, step: 15, past: 12, opacity: .8,
+    group: 'now', name: 'Wolken', anim: true, step: 15, past: 12, opacity: .8,
     cand: ['dwd:Satellite_meteosat_1km_euat_rgb_day_hrv_and_night_ir108_3h', 'dwd:Satellite_worldmosaic_3km_world_ir108_3h'],
     hint: 'Satellitenbild (Meteosat) über den DWD: tagsüber ein Echtfarben-ähnliches Bild, nachts das Infrarotbild. Helle Flächen sind Wolken, je heller im Infrarot, desto höher und kälter die Wolkenobergrenze.'
   },
   warn: {
-    name: 'Warnungen', anim: false, opacity: .7,
+    group: 'now', name: 'Warnungen', anim: false, opacity: .7,
     cand: ['dwd:Warnungen_Gemeinden_vereinigt', 'dwd:Warnungen_Gemeinden', 'dwd:Warnungen_Landkreise'],
     hint: 'Aktuelle amtliche Warnungen des DWD auf Gemeinde-Ebene. Gelb = Stufe 1, Orange = Stufe 2 (markant), Rot = Stufe 3 (Unwetter), Violett = Stufe 4 (extremes Unwetter). Die Details für deinen Ort stehen oben in der Warnbox.'
   },
   lightning: {
-    name: 'Blitze', anim: false, opacity: .9, withRadar: true,
+    group: 'now', name: 'Blitze', anim: false, opacity: .9,
     cand: ['dwd:NCEW_EU'],
     hint: 'Blitze der letzten Minuten (Blitzortung über den DWD) über dem aktuellen Radarbild. Der DWD stellt Blitze nur für die jüngsten Minuten bereit, daher ohne Zeitleiste.'
+  },
+  // Vorhersage: Modellkarten des DWD-Wettermodells ICON (EU: ca. 7 km, global: ca. 25 km)
+  f_rain: {
+    group: 'fc', name: 'Niederschlag', model: 'ICON-EU', step: 1, opacity: .85,
+    cand: ['dwd:Icon-eu_reg00625_fd_sl_TOTPREC01H', 'dwd:Icon-eu_reg00625_fd_sl_TOTPREC03H'],
+    hint: 'Niederschlag je Stunde aus dem Modell ICON-EU des DWD (Gitter ca. 7 km), bis 3 Tage voraus. Ein Modellbild, keine Messung: Lage und Stärke einzelner Schauer sind unsicher, großräumiger Regen wird gut getroffen.'
+  },
+  f_ww: {
+    group: 'fc', name: 'Wetter', model: 'ICON-EU', step: 1, opacity: .8,
+    cand: ['dwd:Icon-eu_reg00625_fd_sl_WW'],
+    hint: 'Signifikantes Wetter aus ICON-EU: wo das Modell Regen, Schnee, Schauer, Gewitter, Nebel oder Bewölkung erwartet. Die Farben erklärt die Legende.'
+  },
+  f_t2m: {
+    group: 'fc', name: 'Temperatur', model: 'ICON', step: 3, opacity: .65,
+    cand: ['dwd:Icon_reg025_fd_sl_T2M'],
+    hint: 'Temperatur in 2 m Höhe aus dem globalen ICON (Gitter ca. 25 km). Gut für den großräumigen Überblick (Kaltluft, Warmluft), für Täler und Berge zu grob.'
+  },
+  f_wind: {
+    group: 'fc', name: 'Wind', model: 'ICON', step: 3, opacity: .9,
+    cand: ['dwd:Icon_reg025_fd_sl_UV10M'],
+    hint: 'Wind in 10 m Höhe aus dem globalen ICON. Zeigt, wo Sturmfelder durchziehen; einzelne Böen vor Ort stehen im Reiter „Wind“ oben.'
+  },
+  f_pmsl: {
+    group: 'fc', name: 'Luftdruck', model: 'ICON-EU', step: 3, opacity: 1,
+    cand: ['dwd:Icon-eu_reg00625_fd_sl_QFF', 'dwd:Icon_reg025_fd_sl_PMSL'],
+    hint: 'Luftdruck auf Meereshöhe als Linien gleichen Drucks (Isobaren). Hochdruck bringt meist ruhiges Wetter, Tiefs Wolken, Regen und Wind. Je enger die Linien, desto stärker der Wind.'
   }
 };
 const mapS = {
   kind: store.get('wx.map', 'radar'), L: null, map: null, base: null, marker: null,
-  ov: null, layer: {}, frames: [], idx: 0, timer: null, gen: 0, loading: null
+  ov: null, layer: {}, frames: [], idx: 0, timer: null, gen: 0, loading: null, cache: new Map()
 };
+const groupOf = k => MAPS[k]?.group || 'now';
 
 function loadLeaflet(){
   if(window.L) return Promise.resolve(window.L);
@@ -1397,7 +1426,7 @@ function loadLeaflet(){
 }
 
 // URL für ein WMS-Bild des aktuellen Ausschnitts (Web-Mercator, EPSG:3857)
-function wmsUrl(layers, time, size){
+function wmsUrl(layers, time, size, ref){
   const m = mapS.map, L = mapS.L;
   const b = m.getBounds(), p = m.getSize();
   const sw = L.CRS.EPSG3857.project(b.getSouthWest()), ne = L.CRS.EPSG3857.project(b.getNorthEast());
@@ -1407,33 +1436,40 @@ function wmsUrl(layers, time, size){
     crs: 'EPSG:3857', bbox: [sw.x, sw.y, ne.x, ne.y].map(v => v.toFixed(0)).join(','),
     width: w, height: h, format: 'image/png', transparent: 'true'});
   if(time) q.set('time', time);
+  if(ref) q.set('dim_reference_time', ref);
   return DWD_WMS + '?' + q;
 }
 const imgOk = url => new Promise(ok => { const i = new Image(); i.onload = () => ok(true); i.onerror = () => ok(false); i.src = url; });
 const isoMin = t => new Date(t).toISOString().slice(0, 16) + ':00.000Z';
 const floorStep = (t, step) => Math.floor(t / (step * 60e3)) * step * 60e3;
 
-// Zeitachse aus den Capabilities einer Ebene lesen (braucht CORS beim DWD; klappt das nicht, rechnen wir selbst)
-async function layerTimes(name){
+// Zeitachse (und Modellläufe) aus den Capabilities einer Ebene lesen.
+// Braucht CORS beim DWD; klappt das nicht, rechnen wir die Zeitpunkte selbst.
+async function layerMeta(name){
   const short = name.split(':')[1];
   try{
     const r = await fetch(`https://maps.dwd.de/geoserver/dwd/${encodeURIComponent(short)}/ows?service=WMS&version=1.3.0&request=GetCapabilities`, {cache: 'no-store'});
     if(!r.ok) return null;
     const xml = new DOMParser().parseFromString(await r.text(), 'text/xml');
-    const dim = [...xml.getElementsByTagName('Dimension')].find(d => d.getAttribute('name')?.toLowerCase() === 'time');
-    return dim ? parseTimeDim(dim.textContent) : null;
+    const dims = [...xml.getElementsByTagName('Dimension')];
+    const dim = n => dims.find(d => d.getAttribute('name')?.toLowerCase() === n)?.textContent || '';
+    const times = parseTimeDim(dim('time'), 400);
+    const runs = dim('reference_time').split(',').map(s => Date.parse(s.trim())).filter(t => !isNaN(t));
+    return times ? {times, runs} : null;
   }catch{ return null; }
 }
+const layerTimes = async name => (await layerMeta(name))?.times || null;
 // "a,b,c" oder "start/ende/PT5M" (auch gemischt) → Liste von Zeitpunkten (ms)
-function parseTimeDim(txt){
+function parseTimeDim(txt, maxN = 60){
   const out = [];
   for(const part of txt.trim().split(/\s*,\s*/)){
+    if(!part) continue;
     const [a, b, per] = part.split('/');
     if(b && per){
       const m = /^PT?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(per);
       const stepMs = m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1e3 : 0;
       const t0 = Date.parse(a), t1 = Date.parse(b);
-      if(stepMs > 0 && t1 >= t0){ for(let t = Math.max(t0, t1 - stepMs * 60); t <= t1; t += stepMs) out.push(t); }
+      if(stepMs > 0 && t1 >= t0){ for(let t = Math.max(t0, t1 - stepMs * maxN); t <= t1; t += stepMs) out.push(t); }
     }else if(!isNaN(Date.parse(a))) out.push(Date.parse(a));
   }
   return out.length ? out : null;
@@ -1447,13 +1483,43 @@ async function resolveLayer(list, time){
   return null;
 }
 
+/* Vorhersagekarten: Modelllauf wählen (6-stündlich, mindestens 5 Stunden alt, damit er vollständig ist)
+   und Zeitschritte ab jetzt: erste 24 Stunden im Takt der Ebene, danach alle 3 Stunden. */
+function fcFrames(cfg, name, meta){
+  const H = 3600e3, now = Date.now();
+  const six = (meta?.runs || []).filter(t => t % (6 * H) === 0 && now - t <= 36 * H).sort((a, b) => b - a);
+  const run = six.find(t => now - t >= 5 * H) ?? six.at(-1) ?? Math.floor((now - 5 * H) / (6 * H)) * 6 * H;
+  const start = Math.floor(now / H) * H, end = start + FC_HOURS * H;
+  let cand = meta?.times?.filter(t => t >= start && t <= end && t > run);
+  if(!cand?.length){ cand = []; for(let t = start; t <= end; t += cfg.step * H) if(t > run) cand.push(t); }
+  const step = (t) => t - start < 24 * H ? cfg.step : Math.max(3, cfg.step);
+  const out = [];
+  cand.forEach(t => { if(((t - start) / H) % step(t) === 0 || !out.length) out.push(t); });
+  return {run, times: out};
+}
+async function findForecastLayer(cfg){
+  for(const name of cfg.cand){
+    const meta = await layerMeta(name);
+    const {run, times} = fcFrames(cfg, name, meta);
+    if(times.length && await imgOk(wmsUrl(name, isoMin(times[0]), 64, isoMin(run)))) return {name, run, times};
+    // ohne Modelllauf-Angabe versuchen (der Server nimmt dann seinen Standardlauf)
+    if(times.length && await imgOk(wmsUrl(name, isoMin(times[0]), 64))) return {name, run: null, times};
+  }
+  return null;
+}
+
 async function setupKind(kind){
   const cfg = MAPS[kind], gen = ++mapS.gen;
   stopAnim();
   mapMsg('Lade Karte vom DWD …');
   mapS.frames = [];
   let frames = [];
-  if(kind === 'radar' || kind === 'lightning'){
+  if(cfg.group === 'fc'){
+    const lay = mapS.layer[kind] ?? (mapS.layer[kind] = await findForecastLayer(cfg) || false);
+    if(gen !== mapS.gen) return;
+    if(!lay) return mapFail();
+    frames = lay.times.map(t => ({layers: lay.name, time: t, ref: lay.run, fc: true, model: cfg.model}));
+  }else if(kind === 'radar' || kind === 'lightning'){
     const rad = mapS.layer.radar || await findRadar();
     if(gen !== mapS.gen) return;
     if(!rad){ return mapFail(); }
@@ -1464,9 +1530,9 @@ async function setupKind(kind){
       if(!lay) mapMsg('Blitz-Ebene nicht erreichbar, zeige nur das Radar.', true);
     }else{
       frames = rad.times.map(t => ({layers: rad.name, time: t}));
-      const fc = mapS.layer.fc ?? (mapS.layer.fc = await findForecast(rad.times.at(-1)) || false);
+      const fc = mapS.layer.fc ?? (mapS.layer.fc = await findNowcast(rad.times.at(-1)) || false);
       if(gen !== mapS.gen) return;
-      if(fc) frames.push(...fc.times.map(t => ({layers: fc.name, time: t, fc: true})));
+      if(fc) frames.push(...fc.times.map(t => ({layers: fc.name, time: t, fc: true, model: 'Radar-Vorhersage'})));
     }
   }else{
     let lay = mapS.layer[kind];
@@ -1483,13 +1549,14 @@ async function setupKind(kind){
     frames = ts ? ts.map(t => ({layers: lay, time: t})) : [{layers: lay, time: null}];
   }
   mapS.frames = frames; mapS.at = Date.now();
-  mapS.idx = frames.reduce((best, f, i) => f.fc ? best : i, 0);   // jüngstes gemessenes Bild
+  mapS.idx = cfg.group === 'fc' ? 0 : frames.reduce((best, f, i) => f.fc ? best : i, 0);   // jüngstes gemessenes Bild
   mapS.ov.setOpacity(cfg.opacity);
-  $('mapHint').textContent = cfg.hint;
+  const run = frames[0]?.ref;
+  $('mapHint').textContent = cfg.hint + (run ? ` Modelllauf: ${BERLIN.format(run)} Uhr.` : '');
   renderLegend2(frames[0]?.layers.split(',')[0]);
   buildTimeline();
   showFrame(mapS.idx);
-  preload();
+  preload(mapS.idx, 4);
   if(!$('mapMsg').classList.contains('soft')) mapMsg('');
 }
 
@@ -1512,7 +1579,7 @@ async function findRadar(){
   }
   return null;
 }
-async function findForecast(last){
+async function findNowcast(last){
   for(const name of MAPS.radar.fc){
     let times = await layerTimes(name);
     if(times) times = times.filter(t => t > last).slice(0, 24);
@@ -1522,59 +1589,88 @@ async function findForecast(last){
   return null;
 }
 
-function frameUrl(f){ return wmsUrl(f.layers, f.time && isoMin(f.time)); }
+function frameUrl(f){ return wmsUrl(f.layers, f.time && isoMin(f.time), 0, f.ref && isoMin(f.ref)); }
+// Bilder im Hintergrund laden; die Animation wartet, bis das nächste Bild da ist
+function loadFrame(i){
+  const f = mapS.frames[i]; if(!f) return Promise.resolve(false);
+  const u = frameUrl(f);
+  if(!mapS.cache.has(u)){
+    const e = {done: false, p: null};
+    e.p = imgOk(u).then(ok => { e.done = true; updateLoad(); return ok; });
+    mapS.cache.set(u, e);
+  }
+  return mapS.cache.get(u).p;
+}
+const frameReady = i => { const f = mapS.frames[i]; return !f || !!mapS.cache.get(frameUrl(f))?.done; };
+function preload(from, n){
+  for(let i = from; i < Math.min(mapS.frames.length, from + n); i++) loadFrame(i);
+}
+// alle Bilder laden, höchstens 4 gleichzeitig
+async function preloadAll(){
+  const gen = mapS.gen, n = mapS.frames.length;
+  const s0 = mapS.idx; let next = s0;
+  const worker = async () => { while(gen === mapS.gen){ const i = next++; if(i >= s0 + n) return; await loadFrame(i % n); } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+function updateLoad(){
+  const n = mapS.frames.length; if(n < 2){ $('mapLoad').textContent = ''; return; }
+  const done = mapS.frames.filter((_, i) => frameReady(i)).length;
+  $('mapLoad').textContent = mapS.timer && done < n ? `lädt ${done}/${n}` : '';
+}
 function showFrame(i){
   const f = mapS.frames[i]; if(!f) return;
   mapS.idx = i;
   mapS.ov.setBounds(mapS.map.getBounds());
   mapS.ov.setUrl(frameUrl(f));
+  loadFrame(i);
   $('mapTime').value = i;
   $('mapStamp').textContent = f.time ? BERLIN.format(f.time) : 'aktuell';
-  $('mapKind').textContent = !f.time ? '' : f.fc ? 'Vorhersage' : mapS.kind === 'radar' ? 'Radar' : 'Bild';
+  $('mapKind').textContent = !f.time ? '' : f.fc ? (f.model === 'Radar-Vorhersage' ? 'Vorhersage' : f.model) : mapS.kind === 'radar' ? 'Radar' : 'Bild';
   $('mapStamp').classList.toggle('fc', !!f.fc); $('mapKind').classList.toggle('fc', !!f.fc);
-}
-// alle Zeitschritte im Hintergrund laden, damit die Animation flüssig läuft
-function preload(){
-  const gen = mapS.gen, urls = mapS.frames.map(frameUrl);
-  if(urls.length < 2) return;
-  let done = 0;
-  $('mapPlay').disabled = true;
-  urls.forEach(u => imgOk(u).then(() => {
-    if(gen !== mapS.gen) return;
-    done++;
-    $('mapLoad').textContent = done < urls.length ? `${done}/${urls.length}` : '';
-    if(done === urls.length) $('mapPlay').disabled = false;
-  }));
 }
 function buildTimeline(){
   const n = mapS.frames.length, bar = $('mapBar');
   bar.hidden = n < 2;
   $('mapTime').max = Math.max(0, n - 1);
-  const fc0 = mapS.frames.findIndex(f => f.fc);
-  const last = fc0 < 0 ? n - 1 : fc0 - 1;   // jüngstes Messbild
-  bar.style.setProperty('--fc', (last / Math.max(1, n - 1) * 100).toFixed(1) + '%');
-  const rel = t => { const h = (t - mapS.frames[last].time) / 36e5; return (h > 0 ? '+' : '−') + fmt1(Math.abs(h)).replace(',0', '') + ' Std.'; };
-  const t0 = mapS.frames[0]?.time, t1 = mapS.frames[n - 1]?.time;
-  $('mapFrom').textContent = n > 1 && t0 ? rel(t0) : '';
-  $('mapTo').textContent = fc0 >= 0 && t1 ? rel(t1) : '';
-  $('mapNow').textContent = fc0 < 0 ? 'zuletzt' : 'jetzt';
-  $('mapPlay').textContent = '▶'; $('mapPlay').setAttribute('aria-label', 'Abspielen');
+  const rel = (t, ref) => { const h = Math.round((t - ref) / 36e5 * 10) / 10; return (h > 0 ? '+' : h < 0 ? '−' : '') + fmt1(Math.abs(h)).replace(',0', '') + ' Std.'; };
+  if(n < 2) return stopAnim();
+  if(groupOf(mapS.kind) === 'fc'){
+    // Modellkarten: Zeitleiste von jetzt bis +72 Std., Tagesgrenzen als Wochentag
+    bar.style.setProperty('--fc', '0%');
+    $('mapFrom').textContent = 'jetzt';
+    $('mapNow').textContent = '';
+    $('mapTo').textContent = '+' + Math.round((mapS.frames[n - 1].time - Date.now()) / 36e5) + ' Std.';
+  }else{
+    const fc0 = mapS.frames.findIndex(f => f.fc);
+    const last = fc0 < 0 ? n - 1 : fc0 - 1;   // jüngstes Messbild
+    bar.style.setProperty('--fc', (last / Math.max(1, n - 1) * 100).toFixed(1) + '%');
+    const t0 = mapS.frames[0]?.time, t1 = mapS.frames[n - 1]?.time, tl = mapS.frames[last]?.time;
+    $('mapFrom').textContent = t0 ? rel(t0, tl) : '';
+    $('mapTo').textContent = fc0 >= 0 && t1 ? rel(t1, tl) : '';
+    $('mapNow').textContent = fc0 < 0 ? 'zuletzt' : 'jetzt';
+  }
+  stopAnim();
 }
 function stopAnim(){
   clearInterval(mapS.timer); mapS.timer = null;
   $('mapPlay').textContent = '▶'; $('mapPlay').setAttribute('aria-label', 'Abspielen');
+  updateLoad();
 }
 function toggleAnim(){
   if(mapS.timer) return stopAnim();
   $('mapPlay').textContent = '❚❚'; $('mapPlay').setAttribute('aria-label', 'Anhalten');
   if(mapS.idx >= mapS.frames.length - 1) showFrame(0);
+  preloadAll();
+  mapS.hold = 0;
+  const fc = groupOf(mapS.kind) === 'fc';
   mapS.timer = setInterval(() => {
     const n = mapS.frames.length;
     // am Ende kurz stehen bleiben, dann von vorn
     if(mapS.idx >= n - 1){ if(++mapS.hold > 3){ mapS.hold = 0; showFrame(0); } return; }
+    if(!frameReady(mapS.idx + 1)) return;   // auf das nächste Bild warten
     showFrame(mapS.idx + 1);
-  }, 450);
-  mapS.hold = 0;
+  }, fc ? 700 : 450);
+  updateLoad();
 }
 function mapMsg(t, soft){
   const m = $('mapMsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('soft', !!soft);
@@ -1583,7 +1679,7 @@ function mapFail(){
   mapS.ov?.setUrl('data:,');
   $('mapBar').hidden = true;
   mapMsg('');
-  $('mapMsg').innerHTML = 'Der Kartendienst des DWD antwortet gerade nicht. <a href="https://www.dwd.de/DE/leistungen/radarbild_film/radarbild_film.html" target="_blank" rel="noopener">Karten auf dwd.de</a>';
+  $('mapMsg').innerHTML = 'Der Kartendienst des DWD antwortet gerade nicht oder kennt diese Karte nicht mehr. <a href="https://www.dwd.de/DE/leistungen/radarbild_film/radarbild_film.html" target="_blank" rel="noopener">Karten auf dwd.de</a>';
   $('mapMsg').hidden = false;
 }
 function renderLegend2(layer){
@@ -1603,8 +1699,8 @@ async function initMap(){
   try{ mapS.L = await loadLeaflet(); }
   catch{ mapMsg('Kartenbibliothek konnte nicht geladen werden (keine Verbindung?).'); return; }
   const L = mapS.L, loc = curLoc() || DEFAULT_LOC;
-  const m = mapS.map = L.map('map', {zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 11,
-    maxBounds: [[30, -25], [70, 45]], tap: true}).setView([loc.lat, loc.lon], 7);
+  const m = mapS.map = L.map('map', {zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 11,
+    maxBounds: [[25, -40], [75, 60]], tap: true}).setView([loc.lat, loc.lon], 7);
   m.attributionControl.setPrefix(false);
   // Grundkarte TopPlusOpen des BKG (Bundesamt für Kartographie und Geodäsie) mit Orten und Straßen
   mapS.base = L.tileLayer.wms(BKG_WMS, {layers: 'web_light', format: 'image/png', attribution: baseAttribution(), maxZoom: 11}).addTo(m);
@@ -1612,7 +1708,12 @@ async function initMap(){
   mapS.marker = L.circleMarker([loc.lat, loc.lon], {radius: 7, color: '#fff', weight: 3, fillColor: '#e5342b', fillOpacity: 1}).addTo(m);
   let t;
   m.on('movestart', () => { clearTimeout(t); });
-  m.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { if(!mapS.frames.length) return; showFrame(mapS.idx); preload(); }, 250); });
+  m.on('moveend', () => { clearTimeout(t); t = setTimeout(() => {
+    if(!mapS.frames.length) return;
+    mapS.cache.clear();   // neuer Ausschnitt = neue Bilder
+    showFrame(mapS.idx); preload(mapS.idx + 1, 3);
+    if(mapS.timer) preloadAll();
+  }, 250); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
     m.attributionControl.removeAttribution(mapS.base.getAttribution());
     mapS.base.options.attribution = baseAttribution();
@@ -1620,10 +1721,17 @@ async function initMap(){
   });
   showMap(mapS.kind);
 }
+function renderMapTabs(){
+  const g = groupOf(mapS.kind);
+  document.querySelectorAll('[data-mgroup]').forEach(b => { const on = b.dataset.mgroup === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $('mapTabs').innerHTML = Object.entries(MAPS).filter(([, c]) => c.group === g)
+    .map(([k, c]) => `<button class="tab${k === mapS.kind ? ' on' : ''}" role="tab" aria-selected="${k === mapS.kind}" data-map="${k}">${c.name}</button>`).join('');
+}
 function showMap(kind){
   mapS.kind = MAPS[kind] ? kind : 'radar';
   store.set('wx.map', mapS.kind);
-  document.querySelectorAll('[data-map]').forEach(b => { const on = b.dataset.map === mapS.kind; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  if(MAPS[mapS.kind].group === 'fc') store.set('wx.mapFc', mapS.kind); else store.set('wx.mapNow', mapS.kind);
+  renderMapTabs();
   if(mapS.map) setupKind(mapS.kind);
 }
 function mapSetLoc(loc){
@@ -1631,23 +1739,347 @@ function mapSetLoc(loc){
   const ll = [loc.lat, loc.lon];
   if(!mapS.marker.getLatLng().equals(ll)){ mapS.marker.setLatLng(ll); mapS.map.setView(ll, mapS.map.getZoom()); }
 }
-// Radar regelmäßig auffrischen, solange die Karte sichtbar ist
+// Karten auffrischen (neue Radarbilder, neuer Modelllauf)
 function refreshMap(){
   if(!mapS.map) return;
-  mapS.layer.radar = null; mapS.layer.fc = undefined;
-  delete mapS.layer.sat; delete mapS.layer.satT; delete mapS.layer.warn;
+  mapS.layer = {}; mapS.cache.clear();
   setupKind(mapS.kind);
 }
 
 $('mapTabs').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if(b) showMap(b.dataset.map); });
+$('mapGroups').addEventListener('click', e => {
+  const b = e.target.closest('[data-mgroup]'); if(!b || b.dataset.mgroup === groupOf(mapS.kind)) return;
+  showMap(b.dataset.mgroup === 'fc' ? store.get('wx.mapFc', 'f_rain') : store.get('wx.mapNow', 'radar'));
+});
 $('mapPlay').addEventListener('click', toggleAnim);
-$('mapTime').addEventListener('input', e => { stopAnim(); showFrame(+e.target.value); });
+$('mapTime').addEventListener('input', e => { stopAnim(); showFrame(+e.target.value); preload(+e.target.value + 1, 2); });
 showMap(mapS.kind);
 // Leaflet und Karte erst laden, wenn die Karte ins Bild scrollt (spart Daten)
 if('IntersectionObserver' in window){
   const io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)){ io.disconnect(); initMap(); } }, {rootMargin: '300px'});
   io.observe($('map'));
 }else initMap();
+
+/* ================= Reihenfolge der Bereiche ================= */
+const SECS = [['warn', 'Warnungen'], ['chips', 'Modell-Auswahl'], ['hours', 'Nächste 48 Stunden'], ['maps', 'Karten vom DWD'], ['days', 'Nächste Tage'], ['agree', 'Einigkeit der Modelle']];
+function secOrder(){
+  const known = SECS.map(s => s[0]);
+  const o = store.get('wx.order', []).filter(x => known.includes(x.id));
+  known.forEach((id, k) => { if(!o.some(x => x.id === id)) o.splice(Math.min(k, o.length), 0, {id, on: true}); });
+  return o;
+}
+function applyOrder(){
+  const main = document.querySelector('main'), foot = main.querySelector('.foot');
+  secOrder().forEach(x => {
+    const el = main.querySelector(`[data-sec="${x.id}"]`); if(!el) return;
+    main.insertBefore(el, foot);
+    el.classList.toggle('sec-off', !x.on);
+  });
+  mapS.map?.invalidateSize();
+}
+function renderOrder(){
+  const o = secOrder(), name = id => SECS.find(s => s[0] === id)[1];
+  $('orderList').innerHTML = o.map((x, i) => `<li class="ord${x.on ? '' : ' off'}">
+    <label><input type="checkbox" data-ord-on="${x.id}" ${x.on ? 'checked' : ''}> ${name(x.id)}</label>
+    <span class="ord-btns"><button data-ord-up="${i}" aria-label="${name(x.id)} nach oben" ${i ? '' : 'disabled'}>▲</button><button data-ord-down="${i}" aria-label="${name(x.id)} nach unten" ${i < o.length - 1 ? '' : 'disabled'}>▼</button></span>
+  </li>`).join('');
+}
+$('orderList').addEventListener('click', e => {
+  const up = e.target.closest('[data-ord-up]'), dn = e.target.closest('[data-ord-down]');
+  if(!up && !dn) return;
+  const o = secOrder(), i = +(up || dn).dataset[up ? 'ordUp' : 'ordDown'], j = up ? i - 1 : i + 1;
+  if(j < 0 || j >= o.length) return;
+  [o[i], o[j]] = [o[j], o[i]];
+  store.set('wx.order', o); applyOrder(); renderOrder();
+  $('orderList').querySelector(`[data-ord-${up ? 'up' : 'down'}="${j}"]`)?.focus();
+});
+$('orderList').addEventListener('change', e => {
+  const c = e.target.closest('[data-ord-on]'); if(!c) return;
+  const o = secOrder(); o.find(x => x.id === c.dataset.ordOn).on = c.checked;
+  store.set('wx.order', o); applyOrder(); renderOrder();
+});
+$('orderReset').addEventListener('click', () => { store.set('wx.order', []); applyOrder(); renderOrder(); });
+applyOrder();
+
+/* ================= Rückblick (historische Daten) =================
+   Tageswerte von Open-Meteo: Historical Weather API (Reanalyse ERA5/ERA5-Land und ECMWF-IFS-Analysen,
+   reicht bis gestern), Lücken der letzten Tage aus der Forecast-API (past_days).
+   Vergleich mit dem Mittel 1991–2020 (WMO-Referenzperiode), ebenfalls aus der Reanalyse. */
+const HIST_D = 'temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,wind_gusts_10m_max,snowfall_sum';
+const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+let view = store.get('wx.view', 'fc');
+let histP = store.get('wx.histP', '30');
+const hist = {key: null, busy: false};
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (s, n) => { const d = dateOf(s); d.setDate(d.getDate() + n); return ymd(d); };
+// Tag im Jahr als Index 0–365 (Schaltjahr-Kalender, damit der 29. Februar seinen Platz hat)
+const doyOf = s => { const [, m, d] = s.split('-').map(Number); return Math.round((Date.UTC(2000, m - 1, d) - Date.UTC(2000, 0, 1)) / 864e5); };
+
+async function omGet(base, loc, params){
+  const u = new URL(base);
+  u.search = new URLSearchParams({latitude: loc.lat, longitude: loc.lon, timezone: 'auto', ...params});
+  const r = await fetch(u);
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+// Mittel 1991–2020 je Kalendertag, geglättet (sonst springen die Werte von Tag zu Tag)
+function calcNormals(j){
+  const D = j.daily, N = 366;
+  const acc = ['tx', 'tn', 'p', 's'].reduce((o, k) => (o[k] = {sum: new Float64Array(N), n: new Float64Array(N)}, o), {});
+  const src = {tx: D.temperature_2m_max, tn: D.temperature_2m_min, p: D.precipitation_sum, s: D.sunshine_duration};
+  D.time.forEach((t, i) => { const k = doyOf(t); for(const v in src){ const x = src[v]?.[i]; if(x != null){ acc[v].sum[k] += x; acc[v].n[k]++; } } });
+  const smooth = (v, w) => Array.from({length: N}, (_, k) => {
+    let s = 0, n = 0;
+    for(let d = -w; d <= w; d++){ const q = (k + d + N) % N; s += acc[v].sum[q]; n += acc[v].n[q]; }
+    return n ? Math.round(s / n * 100) / 100 : null;
+  });
+  return {tx: smooth('tx', 7), tn: smooth('tn', 7), p: smooth('p', 15), s: smooth('s', 10)};
+}
+async function loadHist(force = false){
+  const loc = curLoc(); if(!loc) return;
+  const lk = `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`, nk = `${loc.lat.toFixed(1)},${loc.lon.toFixed(1)}`;
+  const today = ymd(new Date()), yest = addDays(today, -1);
+  const from = (() => { const d = dateOf(today); d.setDate(1); d.setMonth(d.getMonth() - 12); return ymd(d); })();
+  let data = store.get('wx.hist.' + lk, null), norm = store.get('wx.norm.' + nk, null);
+  const fresh = data && data.to === yest && Date.now() - data.at < 3 * 3600e3;
+  if(data) renderHist(data, norm);
+  else $('histTiles').innerHTML = '<p class="hint">Lade Rückblick …</p>';
+  if(hist.busy || (fresh && norm && !force)) return;
+  hist.busy = true;
+  try{
+    if(!fresh || force){
+      const [arch, rec] = await Promise.allSettled([
+        omGet('https://archive-api.open-meteo.com/v1/archive', loc, {start_date: from, end_date: yest, daily: HIST_D}),
+        omGet('https://api.open-meteo.com/v1/forecast', loc, {daily: HIST_D, past_days: 31, forecast_days: 1})
+      ]);
+      if(arch.status !== 'fulfilled' && rec.status !== 'fulfilled') throw new Error('keine Daten');
+      const days = {};
+      const add = (j, prefer) => {
+        const D = j?.daily; if(!D?.time) return;
+        D.time.forEach((t, i) => {
+          if(t < from || t > yest) return;
+          const v = {tx: D.temperature_2m_max?.[i], tn: D.temperature_2m_min?.[i], p: D.precipitation_sum?.[i], s: D.sunshine_duration?.[i], g: D.wind_gusts_10m_max?.[i], sn: D.snowfall_sum?.[i]};
+          const old = days[t];
+          if(!old || (old.tx == null && v.tx != null) || (prefer && v.tx != null && old.tx == null)) days[t] = v;
+        });
+      };
+      add(arch.value, true); add(rec.value, false);
+      const list = Object.keys(days).sort().map(t => ({t, ...days[t]}));
+      data = {at: Date.now(), from, to: yest, list, src: {arch: arch.status === 'fulfilled', rec: rec.status === 'fulfilled'}};
+      store.set('wx.hist.' + lk, data);
+    }
+    if(!norm){
+      try{
+        const j = await omGet('https://archive-api.open-meteo.com/v1/archive', loc, {start_date: '1991-01-01', end_date: '2020-12-31', daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration'});
+        norm = calcNormals(j); norm.at = Date.now();
+        store.set('wx.norm.' + nk, norm);
+      }catch{ /* ohne Vergleichswerte weiter */ }
+    }
+    if(lk === `${curLoc().lat.toFixed(2)},${curLoc().lon.toFixed(2)}`) renderHist(data, norm);
+  }catch{
+    if(!data) $('histTiles').innerHTML = '<p class="hint">Rückblick konnte nicht geladen werden. Bitte Internetverbindung prüfen.</p>';
+  }finally{
+    hist.busy = false;
+    const c = curLoc();
+    if(view === 'hist' && c && lk !== `${c.lat.toFixed(2)},${c.lon.toFixed(2)}`) loadHist();
+  }
+}
+
+const sum = a => a.reduce((s, v) => s + (v ?? 0), 0);
+const avg = a => { const v = a.filter(x => x != null); return v.length ? sum(v) / v.length : null; };
+const signed = (v, unit = '°') => v == null ? '' : (v > 0.05 ? '+' : v < -0.05 ? '−' : '±') + fmt1(Math.abs(v)) + unit;
+const tm = d => d.tx != null && d.tn != null ? (d.tx + d.tn) / 2 : null;
+
+function renderHist(data, norm){
+  if(!data?.list?.length) return;
+  const yest = data.to;
+  const nD = (d, k) => norm?.[k]?.[doyOf(d.t)] ?? null;
+  let sel;
+  if(histP === '12') sel = data.list;
+  else { const n = +histP, start = addDays(yest, -(n - 1)); sel = data.list.filter(d => d.t >= start); }
+  if(!sel.length) return;
+  // Kacheln
+  const T = avg(sel.map(tm)), Tn = norm ? avg(sel.map(d => (nD(d, 'tx') + nD(d, 'tn')) / 2)) : null;
+  const P = sum(sel.map(d => d.p)), Pn = norm ? sum(sel.map(d => nD(d, 'p'))) : null;
+  const S = sum(sel.map(d => d.s)) / 3600, Sn = norm ? sum(sel.map(d => nD(d, 's'))) / 3600 : null;
+  const warm = sel.reduce((a, b) => (b.tx ?? -99) > (a.tx ?? -99) ? b : a), cold = sel.reduce((a, b) => (b.tn ?? 99) < (a.tn ?? 99) ? b : a);
+  const gust = sel.reduce((a, b) => (b.g ?? 0) > (a.g ?? 0) ? b : a);
+  const cnt = f => sel.filter(f).length;
+  const dLbl = d => `${WD[dateOf(d.t).getDay()]} ${dateOf(d.t).getDate()}.${dateOf(d.t).getMonth() + 1}.`;
+  const pct = (a, b) => b ? Math.round(a / b * 100) + ' % vom Mittel' : '';
+  const anomC = v => v == null ? 'var(--mute)' : v > 0.5 ? '#e8463a' : v < -0.5 ? '#3d7be0' : 'var(--mute)';
+  const tiles = [
+    ['Ø Temperatur', fmt1(T) + '°', Tn != null ? `<b style="color:${anomC(T - Tn)}">${signed(T - Tn)}</b> zum Mittel` : ''],
+    ['Niederschlag', fmt1(P) + ' mm', Pn != null ? pct(P, Pn) : ''],
+    ['Sonne', Math.round(S) + ' h', Sn != null ? pct(S, Sn) : ''],
+    ['Wärmster Tag', r0(warm.tx) + '°', dLbl(warm)],
+    ['Kälteste Nacht', r0(cold.tn) + '°', dLbl(cold)],
+    ['Stärkste Böe', r0(gust.g) + ' km/h', dLbl(gust)],
+    ['Regentage', cnt(d => (d.p ?? 0) >= 1), 'mind. 1 mm'],
+    ['Frosttage', cnt(d => (d.tn ?? 9) < 0), 'Tiefst unter 0°']
+  ];
+  if(histP === '12') tiles.push(['Sommertage', cnt(d => (d.tx ?? 0) >= 25), 'Höchst ab 25°'], ['Eistage', cnt(d => (d.tx ?? 9) < 0), 'ganztags unter 0°']);
+  const span = histP === '12' ? `${MON[dateOf(sel[0].t).getMonth()]} ${dateOf(sel[0].t).getFullYear()} bis gestern` : `${dLbl(sel[0])} bis ${dLbl(sel.at(-1))}`;
+  $('histTiles').innerHTML = `<p class="hint hist-span">${span}</p>` + tiles.map(([k, v, s]) => `<div class="htile"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
+  if(histP === '12') drawHistMonths(sel, norm, nD); else drawHistDays(sel, norm, nD);
+  const anyRec = !data.src?.arch;
+  $('histSrc').textContent = `Daten: Open-Meteo, Reanalyse (ERA5/ERA5-Land von Copernicus) und Analysen des ECMWF-Modells${anyRec ? ', ergänzt um die jüngsten Modellanalysen' : ''}. Das sind berechnete Werte auf einem Gitter von 9 bis 25 km, keine Stationsmessung; Gewitterregen und Nachtfrost in Senken können vor Ort abweichen. ${norm ? 'Mittel = Durchschnitt 1991–2020 (internationale Referenzperiode), aus derselben Quelle.' : 'Vergleichswerte 1991–2020 gerade nicht verfügbar.'}`;
+}
+
+function chartBase(svg, W, H){
+  svg.setAttribute('width', W); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const css = getComputedStyle(document.documentElement);
+  return {mute: css.getPropertyValue('--mute').trim() || '#667', line: css.getPropertyValue('--line').trim() || '#ddd'};
+}
+function drawHistDays(sel, norm, nD){
+  const n = sel.length, step = n <= 7 ? 46 : 26, padL = 30, padR = 16;
+  // Temperatur: Balken von Tiefst bis Höchst, gestrichelt das Mittel 1991–2020
+  {
+    const svg = $('histT'), W = padL + padR + step * n, H = 250, yTop = 24, yBot = 206;
+    const {mute, line} = chartBase(svg, W, H);
+    const vals = sel.flatMap(d => [d.tx, d.tn]).concat(norm ? sel.flatMap(d => [nD(d, 'tx'), nD(d, 'tn')]) : []).filter(v => v != null);
+    let lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+    if(hi - lo < 8){ const m = (hi + lo) / 2; lo = Math.floor(m - 4); hi = Math.ceil(m + 4); }
+    const y = v => yBot - (v - lo) / (hi - lo) * (yBot - yTop), x = k => padL + step * (k + .5);
+    let o = '';
+    const g = Math.max(2, Math.round((hi - lo) / 5 / 2) * 2);
+    for(let v = Math.ceil(lo / g) * g; v <= hi; v += g){
+      o += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.6"' : 'stroke-dasharray="3 4"'}/>`;
+      o += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${mute}">${v}°</text>`;
+    }
+    if(norm){
+      const path = k => sel.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(nD(d, k)).toFixed(1)}`).join(' ');
+      o += `<path d="${path('tx')}" fill="none" stroke="#e8463a" stroke-width="1.6" stroke-dasharray="5 4" opacity=".75"/>`;
+      o += `<path d="${path('tn')}" fill="none" stroke="#3d7be0" stroke-width="1.6" stroke-dasharray="5 4" opacity=".75"/>`;
+    }
+    sel.forEach((d, i) => {
+      if(d.tx == null || d.tn == null) return;
+      const bw = step * (n <= 7 ? .42 : .56);
+      o += `<defs><linearGradient id="hg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tCol(d.tx)}"/><stop offset="1" stop-color="${tCol(d.tn)}"/></linearGradient></defs>`;
+      o += `<rect x="${x(i) - bw / 2}" y="${y(d.tx)}" width="${bw}" height="${Math.max(2, y(d.tn) - y(d.tx))}" rx="${bw / 2}" fill="url(#hg${i})"/>`;
+      const fs = n <= 7 ? 13 : 10;
+      o += `<text x="${x(i)}" y="${y(d.tx) - 5}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="currentColor">${r0(d.tx)}</text>`;
+      o += `<text x="${x(i)}" y="${y(d.tn) + fs + 3}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${mute}">${r0(d.tn)}</text>`;
+    });
+    sel.forEach((d, i) => {
+      const dt = dateOf(d.t);
+      if(n <= 7 || i % 3 === 0 || i === n - 1) o += `<text x="${x(i)}" y="${H - 22}" text-anchor="middle" font-size="11" font-weight="700" fill="${mute}">${n <= 7 ? WD[dt.getDay()] : dt.getDate() + '.'}</text>`;
+      if(n <= 7 || dt.getDate() === 1 || i === 0) o += `<text x="${x(i)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="${mute}">${n <= 7 ? dt.getDate() + '.' + (dt.getMonth() + 1) + '.' : MON[dt.getMonth()]}</text>`;
+    });
+    svg.innerHTML = o;
+    $('histTHint').textContent = `Balken: Tiefst- bis Höchstwert jedes Tages.${norm ? ' Gestrichelt: mittlere Höchst- (rot) und Tiefstwerte (blau) 1991–2020 für diese Tage.' : ''}`;
+  }
+  // Niederschlag: Tagesmengen und Summe im Vergleich zum Mittel
+  {
+    const svg = $('histP'), W = padL + padR + step * n, H = 200, yTop = 26, yBot = 160;
+    const {mute, line} = chartBase(svg, W, H);
+    const pmax = Math.max(5, ...sel.map(d => d.p ?? 0)) * 1.1;
+    const y = v => yBot - v / pmax * (yBot - yTop), x = k => padL + step * (k + .5);
+    let o = `<line x1="${padL}" y1="${yBot}" x2="${W - padR}" y2="${yBot}" stroke="${line}"/>`;
+    // Summenkurve (eigene Skala): durchgezogen gemessen, gestrichelt Mittel
+    let c = 0, cn = 0; const C = [], CN = [];
+    sel.forEach(d => { c += d.p ?? 0; cn += norm ? nD(d, 'p') ?? 0 : 0; C.push(c); CN.push(cn); });
+    const cmax = Math.max(1, c, cn) * 1.08, yc = v => yBot - v / cmax * (yBot - yTop);
+    if(norm) o += `<path d="${CN.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${yc(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${mute}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+    o += `<path d="${C.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${yc(v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--rain)" stroke-width="2.2" opacity=".55"/>`;
+    sel.forEach((d, i) => {
+      const p = d.p ?? 0; if(p < 0.05) return;
+      const bw = step * .6, snow = (d.sn ?? 0) > 0.5 * p / 0.7 && (d.sn ?? 0) > 0;
+      o += `<rect x="${x(i) - bw / 2}" y="${y(p)}" width="${bw}" height="${yBot - y(p)}" rx="3" fill="${snow ? 'var(--snow)' : 'var(--rain)'}"/>`;
+      if(p >= 1) o += `<text x="${x(i)}" y="${y(p) - 4}" text-anchor="middle" font-size="${n <= 7 ? 12 : 10}" font-weight="800" fill="currentColor">${n <= 7 ? fmt1(p) : r0(p)}</text>`;
+    });
+    o += `<text x="${W - padR}" y="${yc(c) - 6}" text-anchor="end" font-size="11" font-weight="800" fill="var(--rain)">Σ ${r0(c)} mm</text>`;
+    sel.forEach((d, i) => { const dt = dateOf(d.t); if(n <= 7 || i % 3 === 0 || i === n - 1) o += `<text x="${x(i)}" y="${H - 22}" text-anchor="middle" font-size="11" font-weight="700" fill="${mute}">${n <= 7 ? WD[dt.getDay()] : dt.getDate() + '.'}</text>`; });
+    svg.innerHTML = o;
+    $('histPHint').textContent = `Balken: Tagesmenge (grau-blau = überwiegend Schnee). Linie: aufsummierte Menge${norm ? `, gestrichelt die mittlere Summe 1991–2020 (${r0(cn)} mm)` : ''}.`;
+  }
+}
+function drawHistMonths(sel, norm, nD){
+  // Monatswerte
+  const M = [];
+  sel.forEach(d => {
+    const k = d.t.slice(0, 7);
+    let m = M.at(-1); if(!m || m.k !== k){ m = {k, days: []}; M.push(m); }
+    m.days.push(d);
+  });
+  M.forEach(m => {
+    m.t = avg(m.days.map(tm)); m.p = sum(m.days.map(d => d.p));
+    m.tn = norm ? avg(m.days.map(d => (nD(d, 'tx') + nD(d, 'tn')) / 2)) : null;
+    m.pn = norm ? sum(m.days.map(d => nD(d, 'p'))) : null;
+    const [y, mo] = m.k.split('-').map(Number);
+    m.full = new Date(y, mo, 0).getDate() === m.days.length;
+    m.lbl = MON[mo - 1]; m.y = y;
+  });
+  const n = M.length, step = 52, padL = 30, padR = 12;
+  const xl = (o, mute) => M.forEach((m, i) => {
+    const x = padL + step * (i + .5);
+    o.s += `<text x="${x}" y="${o.H - 20}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${m.lbl}${m.full ? '' : '*'}</text>`;
+    if(i === 0 || m.lbl === 'Jan') o.s += `<text x="${x}" y="${o.H - 5}" text-anchor="middle" font-size="10" fill="${mute}">${m.y}</text>`;
+  });
+  // Temperatur: Abweichung vom Mittel (wärmer rot, kälter blau), sonst Monatsmittel
+  {
+    const svg = $('histT'), W = padL + padR + step * n, H = 262, yTop = 30, yBot = 190;
+    const {mute, line} = chartBase(svg, W, H);
+    const o = {s: '', H};
+    if(norm){
+      const A = M.map(m => m.t != null && m.tn != null ? m.t - m.tn : 0);
+      const amax = Math.max(2, ...A.map(Math.abs)) * 1.25, y0 = (yTop + yBot) / 2, y = v => y0 - v / amax * (yBot - yTop) / 2;
+      o.s += `<line x1="${padL}" y1="${y0}" x2="${W - padR}" y2="${y0}" stroke="${mute}" stroke-width="1.4"/>`;
+      o.s += `<text x="${padL - 6}" y="${y0 + 4}" text-anchor="end" font-size="10" fill="${mute}">Ø</text>`;
+      [-2, 2].forEach(v => { if(Math.abs(v) < amax){ o.s += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" stroke-dasharray="3 4"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v > 0 ? '+' : '−'}2°</text>`; } });
+      M.forEach((m, i) => {
+        const a = A[i], x = padL + step * (i + .5), bw = step * .56;
+        o.s += `<rect x="${x - bw / 2}" y="${Math.min(y(a), y0)}" width="${bw}" height="${Math.max(1.5, Math.abs(y(a) - y0))}" rx="4" fill="${a >= 0 ? '#e8463a' : '#3d7be0'}" opacity="${m.full ? 1 : .55}"/>`;
+        o.s += `<text x="${x}" y="${a >= 0 ? y(a) - 6 : y(a) + 15}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${signed(a)}</text>`;
+        o.s += `<text x="${x}" y="${yBot + 22}" text-anchor="middle" font-size="11" fill="${mute}">${fmt1(m.t)}°</text>`;
+      });
+      $('histTHint').textContent = 'Balken: Abweichung der Monatstemperatur vom Mittel 1991–2020 (rot wärmer, blau kälter). Darunter das Monatsmittel. * = Monat noch nicht vollständig, verglichen mit denselben Tagen.';
+    }else{
+      const lo = Math.floor(Math.min(...M.map(m => m.t ?? 0)) - 2), hi = Math.ceil(Math.max(...M.map(m => m.t ?? 0)) + 2);
+      const y = v => yBot - (v - lo) / (hi - lo || 1) * (yBot - yTop);
+      M.forEach((m, i) => { const x = padL + step * (i + .5); o.s += `<circle cx="${x}" cy="${y(m.t)}" r="6" fill="${tCol(m.t)}"/><text x="${x}" y="${y(m.t) - 10}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${fmt1(m.t)}°</text>`; });
+      $('histTHint').textContent = 'Monatsmittel der Temperatur. * = Monat noch nicht vollständig.';
+    }
+    xl(o, mute);
+    svg.innerHTML = o.s;
+  }
+  // Niederschlag: Monatssumme, Strich = Mittel
+  {
+    const svg = $('histP'), W = padL + padR + step * n, H = 246, yTop = 26, yBot = 176;
+    const {mute, line} = chartBase(svg, W, H);
+    const o = {s: `<line x1="${padL}" y1="${yBot}" x2="${W - padR}" y2="${yBot}" stroke="${line}"/>`, H};
+    const pmax = Math.max(20, ...M.map(m => Math.max(m.p, m.pn ?? 0))) * 1.12, y = v => yBot - v / pmax * (yBot - yTop);
+    M.forEach((m, i) => {
+      const x = padL + step * (i + .5), bw = step * .56;
+      o.s += `<rect x="${x - bw / 2}" y="${y(m.p)}" width="${bw}" height="${yBot - y(m.p)}" rx="4" fill="var(--rain)" opacity="${m.full ? 1 : .55}"/>`;
+      if(m.pn != null) o.s += `<line x1="${x - bw / 2 - 4}" y1="${y(m.pn)}" x2="${x + bw / 2 + 4}" y2="${y(m.pn)}" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`;
+      o.s += `<text x="${x}" y="${Math.min(y(m.p), m.pn != null ? y(m.pn) : 1e9) - 6}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${r0(m.p)}</text>`;
+      if(m.pn) o.s += `<text x="${x}" y="${yBot + 14}" text-anchor="middle" font-size="10" fill="${mute}">${Math.round(m.p / m.pn * 100)}%</text>`;
+    });
+    xl(o, mute);
+    svg.innerHTML = o.s;
+    $('histPHint').textContent = `Balken: Niederschlag im Monat (mm).${norm ? ' Querstrich: Mittel 1991–2020, darunter der Anteil davon in Prozent.' : ''}`;
+  }
+}
+
+function showView(v){
+  view = v === 'hist' ? 'hist' : 'fc';
+  store.set('wx.view', view);
+  document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelector('main').classList.toggle('view-hist', view === 'hist');
+  $('history').hidden = view !== 'hist';
+  if(view === 'hist') loadHist(); else mapS.map?.invalidateSize();
+}
+function showHistP(p){
+  histP = ['7', '30', '12'].includes(p) ? p : '30';
+  store.set('wx.histP', histP);
+  document.querySelectorAll('[data-hp]').forEach(b => { const on = b.dataset.hp === histP; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  if(view === 'hist') loadHist();
+}
+$('views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if(b) showView(b.dataset.view); });
+$('histPeriods').addEventListener('click', e => { const b = e.target.closest('[data-hp]'); if(b) showHistP(b.dataset.hp); });
+showHistP(histP);
+showView(view);
 
 /* ================= Bedienleiste unten (App-Modus) ================= */
 $('dock').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if(b) $(b.dataset.go).click(); });

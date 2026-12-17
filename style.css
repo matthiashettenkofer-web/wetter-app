@@ -270,3 +270,32 @@ html.app-mode .hero{padding-top:calc(max(env(safe-area-inset-top,0px),24px) + 14
 }
 .dname{line-height:1.15}
 .ddate{display:block;font-size:11px;font-weight:600;color:var(--mute)}
+.map-groups{display:flex;margin:0 0 10px}
+.map-groups .seg button{min-width:7em}
+
+/* ---------- Ansicht Vorhersage / Rückblick ---------- */
+.views{display:flex;justify-content:center;margin:0 0 14px}
+.seg-big{width:100%;max-width:420px;background:var(--card)}
+.seg-big button{flex:1;min-height:44px;font-size:16px}
+main.view-hist [data-sec]{display:none!important}
+.sec-off{display:none!important}
+.hist-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:4px 0 6px}
+.hist-span{grid-column:1/-1;margin:0 0 2px}
+.htile{background:var(--night);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:1px}
+.htile span{font-size:12px;color:var(--mute);font-weight:700}
+.htile b{font-size:22px;font-weight:800;line-height:1.15}
+.htile small{font-size:12px;color:var(--mute);min-height:16px}
+.htile small b{font-size:12px}
+.hist-h{margin:16px 0 4px;font-size:16px;font-weight:800}
+.hist-chart{display:block}
+
+/* ---------- Einstellungen: Reihenfolge ---------- */
+.set-h{margin:14px 0 6px;font-size:16px;font-weight:800}
+.order-list{list-style:none;margin:0 0 6px;padding:0}
+.ord{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ord label{display:flex;align-items:center;gap:10px;font-weight:700;min-height:40px;flex:1}
+.ord.off label{color:var(--mute)}
+.ord input{width:20px;height:20px;accent-color:var(--rain)}
+.ord-btns{display:flex;gap:6px}
+.ord-btns button{width:40px;height:40px;border-radius:10px;border:0;background:var(--line);color:var(--ink);font-size:14px}
+.ord-btns button:disabled{opacity:.3}

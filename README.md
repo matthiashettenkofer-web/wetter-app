@@ -9,6 +9,9 @@ und deren Mittelwert samt Streuung.
 - DWD MOSMIX (statistisch korrigierte Stationsvorhersage, über Bright Sky) als zusätzliche Quelle
 - Amtliche Unwetterwarnungen des DWD für die Gemeinde (über Bright Sky), farbig nach Warnstufe
 - Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
+- Rückblick (eigener Reiter): 7 Tage, 30 Tage, 12 Monate mit Vergleich zum Mittel 1991–2020 (Open-Meteo Historical Weather API: ERA5/ERA5-Land, ECMWF-IFS-Analysen)
+- Karten mit Gruppe „Vorhersage“: ICON-Modellkarten des DWD (Niederschlag, Wetter, Temperatur, Wind, Luftdruck) bis 72 Stunden
+- Reihenfolge der Bereiche in den Einstellungen festlegbar, Bereiche ausblendbar
 - UV-Index nach WHO-Stufen: CAMS (Copernicus) für 5 Tage, danach NOAA GFS, über Open-Meteo
 - Vom Home-Bildschirm gestartet (App-Modus): Bedienleiste unten für Ort, Aktualisieren, Erklärungen und Einstellungen
 - Karten vom DWD-GeoServer: Niederschlagsradar mit 2-Stunden-Radarvorhersage (animiert), Satellitenbild (Wolken), Warnkarte, Blitze; Grundkarte TopPlusOpen des BKG, Kartenbibliothek Leaflet (von unpkg.com geladen, mit Integritätsprüfung)
