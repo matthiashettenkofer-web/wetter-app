@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="38">
+<meta name="app-ver" content="39">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,6 +28,21 @@
   addEventListener('unhandledrejection', function(e){ var r = e.reason; show('Promise: ' + (r && (r.message || r) || '?')); });
 })();
 </script>
+<script>/* Gewähltes Design (Einstellungen → Design) vor dem ersten Zeichnen setzen, Schriften nur bei Bedarf laden */
+(function(){
+  var d; try{ d = JSON.parse(localStorage.getItem('wx.design') || 'null'); }catch(e){}
+  window.applyDesign = function(d){
+    var h = document.documentElement;
+    if(d === 'edel' || d === 'clean') h.setAttribute('data-design', d); else h.removeAttribute('data-design');
+    var f = {edel: 'family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600', clean: 'family=Inter:wght@200;400;500;600'}[d];
+    if(f && !document.getElementById('font-' + d)){
+      var l = document.createElement('link'); l.id = 'font-' + d; l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?' + f + '&display=swap'; document.head.appendChild(l);
+    }
+  };
+  applyDesign(d);
+})();
+</script>
 <script>/* Als App vom Home-Bildschirm gestartet? Dann Bedienleiste unten (siehe style.css) */
 if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /[?&]app\b/.test(location.search)) document.documentElement.classList.add('app-mode');
 // iPhone/iPad (auch iPadOS, das sich als Mac ausgibt) als App vom Home-Bildschirm
@@ -38,6 +53,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
 <link rel="preconnect" href="https://maps.dwd.de" crossorigin>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="dns-prefetch" href="https://sgx.geodatenzentrum.de">
@@ -255,6 +271,11 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
 
 <dialog id="setDlg" class="sheet">
   <form method="dialog" class="sheet-head"><h2>Einstellungen</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <h3 class="set-h">Design</h3>
+  <div class="seg design-seg" id="designSeg" role="group" aria-label="Design">
+    <button type="button" data-design="">Standard</button><button type="button" data-design="edel">Edel</button><button type="button" data-design="clean">Clean</button>
+  </div>
+  <p class="hint" id="designHint"></p>
   <h3 class="set-h">Startseite</h3>
   <p class="hint" style="margin-top:0">Mit Häkchen steht der Bereich auf der Startseite, die Pfeile ändern die Reihenfolge. Ohne Häkchen erreichst du ihn über die Kacheln oder über „Mehr“.</p>
   <ul id="orderList" class="order-list"></ul>

@@ -37,3 +37,4 @@ und deren Mittelwert samt Streuung.
 - Reine statische Dateien: auf jedem HTTPS-Webspace lauffähig (z. B. GitHub Pages)
 - Auf dem Handy: Seite öffnen → „Zum Home-Bildschirm“
 - Widget fürs iPhone (`widget/wetter-widget.js`, läuft in der kostenlosen App [Scriptable](https://scriptable.app/)): Start- und Sperrbildschirm in allen Größen, gewichtetes Mittel derselben Modelle (ohne MOSMIX), 12-Stunden-Grafik mit Temperatur und Regen, 7 Tage im großen Widget. Einrichtung in der App unter „Mehr → Widget fürs iPhone“ (Code kopieren, in Scriptable einfügen). Parameter: leer = GPS, `Egmating`, `Taufkirchen` oder `Breite,Länge,Name`; mit `Ausblick` (z. B. `Egmating; Ausblick`) zeigt das mittlere Widget links die nächsten Stunden und rechts 4 Tage
+- Design wählbar unter Einstellungen → Design: Standard (farbiger Himmel), Edel (dunkel, Elfenbein und Champagner-Gold, Serifenschrift) oder Clean (weiß, dünne Schrift, Linien statt Kästen); Regeln in `themes.css`

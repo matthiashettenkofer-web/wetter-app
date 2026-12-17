@@ -1,0 +1,96 @@
+/* Wählbare Designs (Einstellungen → Design). Standard = style.css ohne Zusatz.
+   Edel: dunkel, Elfenbein und Champagner-Gold, Serifenschrift für große Zahlen.
+   Clean: Weiß, dünne Schrift, Haarlinien statt Kästen.
+   Schriften (Inter, Cormorant Garamond) lädt index.html nur bei Bedarf von Google Fonts. */
+
+/* ---------- Edel ---------- */
+html[data-design=edel]{color-scheme:dark;--bg:#0b0d12;--card:#13161d;--ink:#ece6da;--mute:#8e887d;--line:rgba(236,230,218,.09);--soft:#1a1e27;
+  --rain:#8fb4dc;--temp:#d9a066;--gold:#c8a96a;--night:rgba(255,255,255,.025)}
+html[data-design=edel] body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-weight:400;letter-spacing:.005em}
+html[data-design=edel] .hero,
+html[data-design=edel] [class*="sky-"]{background:radial-gradient(120% 90% at 85% 0%,#232a3b 0%,#141822 55%,#0b0d12 100%)!important;color:var(--ink)}
+html[data-design=edel] .hero{border-bottom:1px solid rgba(200,169,106,.22)}
+html[data-design=edel] .now-temp{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:84px;letter-spacing:-.01em;color:#f3ecdf}
+html[data-design=edel] .now-cond{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:22px;letter-spacing:.02em}
+html[data-design=edel] .now-meta,
+html[data-design=edel] .stamp{color:var(--mute);opacity:1}
+html[data-design=edel] .summary{color:#d8d1c4;font-weight:400}
+html[data-design=edel] .nowcast{background:rgba(200,169,106,.06);border:1px solid rgba(200,169,106,.16)}
+html[data-design=edel] .icon-btn{background:transparent;border:1px solid rgba(200,169,106,.35);color:var(--gold)}
+html[data-design=edel] #locBtn{font-family:"Cormorant Garamond",serif;font-weight:600;letter-spacing:.03em}
+html[data-design=edel] h2{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:23px;letter-spacing:.01em}
+html[data-design=edel] .card{background:linear-gradient(180deg,#151821,#12141b);border:1px solid rgba(200,169,106,.13);box-shadow:none;border-radius:18px}
+html[data-design=edel] .card-sub,
+html[data-design=edel] .hint{color:var(--mute)}
+html[data-design=edel] .seg,
+html[data-design=edel] .tabs .tab{background:var(--soft)}
+html[data-design=edel] .seg button{color:var(--mute);font-weight:500}
+html[data-design=edel] .seg button.on,
+html[data-design=edel] .tab.on,
+html[data-design=edel] .seg-big button.on,
+html[data-design=edel] .chip.on{background:var(--gold)!important;color:#15130f!important;box-shadow:none}
+html[data-design=edel] .tab{color:var(--mute);font-weight:500}
+html[data-design=edel] .seg-big{background:var(--card);border:1px solid rgba(200,169,106,.13)}
+html[data-design=edel] .tile{background:var(--card);border:1px solid rgba(200,169,106,.13);box-shadow:none}
+html[data-design=edel] .tile-l{color:var(--gold);letter-spacing:.16em;font-weight:600}
+html[data-design=edel] .tile b{font-weight:500}
+html[data-design=edel] .day{border-top-color:var(--line)}
+html[data-design=edel] .dname,
+html[data-design=edel] .day b{font-weight:500}
+html[data-design=edel].app-mode .dock{background:rgba(19,22,29,.82);border:1px solid rgba(200,169,106,.2);box-shadow:0 12px 34px rgba(0,0,0,.5)}
+html[data-design=edel].app-mode .dock .dock-loc{background:linear-gradient(135deg,#d6bb83,#b08f52);color:#15130f;box-shadow:0 4px 14px rgba(200,169,106,.25)}
+html[data-design=edel] .mini-bar{background:#141822!important;color:var(--ink);border-bottom:1px solid rgba(200,169,106,.22)}
+html[data-design=edel] .now-temp,
+html[data-design=edel] h2,
+html[data-design=edel] .now-cond{font-variant-numeric:lining-nums;font-feature-settings:"lnum" 1}
+html[data-design=edel] .now-temp{line-height:1;margin-bottom:4px}
+html[data-design=edel] h2{font-size:21px}
+html[data-design=edel] svg rect[fill^="color-mix"]{fill:rgba(200,169,106,.18)}
+html[data-design=edel] svg text.dlab{fill:var(--ink)}
+html[data-design=edel].app-mode .dock button.on{color:var(--gold);background:rgba(200,169,106,.12)}
+
+/* ---------- Clean ---------- */
+html[data-design=clean]{color-scheme:light;--bg:#ffffff;--card:#ffffff;--ink:#111214;--mute:#8b9098;--line:#ececee;--soft:#f4f4f5;
+  --rain:#2f6fed;--temp:#f08a3c;--night:rgba(17,18,20,.03)}
+html[data-design=clean] body{font-family:Inter,system-ui,sans-serif;background:#fff;color:var(--ink);font-weight:400}
+html[data-design=clean] .hero,
+html[data-design=clean] [class*="sky-"]{background:#fff!important;color:var(--ink)}
+html[data-design=clean] .now-temp{font-weight:200;font-size:88px;letter-spacing:-.05em}
+html[data-design=clean] .now-cond{font-weight:500;font-size:18px}
+html[data-design=clean] .now-meta,
+html[data-design=clean] .stamp{color:var(--mute);opacity:1}
+html[data-design=clean] .summary{color:#3a3d42;font-weight:400}
+html[data-design=clean] .nowcast{background:var(--soft)}
+html[data-design=clean] .icon-btn{background:var(--soft);color:var(--ink)}
+html[data-design=clean] #locBtn{color:var(--ink)}
+html[data-design=clean] main{padding-top:4px}
+html[data-design=clean] h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--mute)}
+html[data-design=clean] .card{background:#fff;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:20px 4px 18px;margin:0}
+html[data-design=clean] .seg{background:transparent;padding:0;gap:14px}
+html[data-design=clean] .seg button{padding:4px 0;color:var(--mute);font-weight:500;border-radius:0;background:none!important;box-shadow:none!important}
+html[data-design=clean] .seg button.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)!important}
+html[data-design=clean] .tab{background:none;color:var(--mute);font-weight:500;padding:4px 0;border-radius:0;margin-right:10px}
+html[data-design=clean] .tab.on{background:none;color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+html[data-design=clean] .seg-big{background:transparent;box-shadow:none;justify-content:center;gap:22px}
+html[data-design=clean] .seg-big button.on{background:none!important;color:var(--ink)!important}
+html[data-design=clean] .chip{background:var(--soft);box-shadow:none;font-weight:500}
+html[data-design=clean] .chip.on{background:var(--ink);color:#fff}
+html[data-design=clean] .tiles{gap:0;border-top:1px solid var(--line)}
+html[data-design=clean] .tile{background:#fff;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line);padding:12px 4px}
+html[data-design=clean] .tiles .tile:nth-child(odd){border-right:1px solid var(--line)}
+html[data-design=clean] .tile-l{color:var(--mute);font-weight:500;letter-spacing:.12em}
+html[data-design=clean] .tile b{font-weight:500}
+html[data-design=clean] .dname,
+html[data-design=clean] .day b{font-weight:500}
+html[data-design=clean].app-mode .dock{background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.08)}
+html[data-design=clean].app-mode .dock .dock-loc{background:var(--ink);color:#fff;box-shadow:none}
+html[data-design=clean] .mini-bar{background:#fff!important;color:var(--ink);box-shadow:0 1px 0 var(--line)}
+html[data-design=clean] svg rect[fill^="color-mix"]{fill:#111214}
+html[data-design=clean] svg rect[fill="var(--soft)"]{fill:#f4f4f5}
+html[data-design=clean] svg text.dlab{fill:#8b9098}
+html[data-design=clean] svg rect[fill^="color-mix"] + text.dlab{fill:#fff}
+html[data-design=clean].app-mode .dock button.on{color:var(--ink);background:var(--soft)}
+
+/* Clean auf dem iPhone: die Statusleiste (Uhr, Akku) ist weiß – darunter ein dunkler Streifen, damit sie lesbar bleibt */
+html[data-design=clean].ios-app .hero,
+html[data-design=clean].ios-app .mini-bar{background:linear-gradient(#111214 0,#111214 env(safe-area-inset-top,0px),#fff env(safe-area-inset-top,0px))!important}

@@ -39,6 +39,7 @@ let sel = store.get('wx.sel', null);   // null = alle Modelle, sonst Liste der a
 let modelOn = {...Object.fromEntries(MODELS.map(m => [m.id, m.on])), ...store.get('wx.models', {})};
 let weighted = store.get('wx.weighted', true);
 let data = null;
+let design = store.get('wx.design', '');   // '' = Standard, 'edel', 'clean' (wird schon in index.html angewendet)
 let dayView = store.get('wx.dayView', 'list');   // 'list' oder 'strip' (Verlauf mit Regen und Sonne)
 let alerts = null;   // {key, at, list, loc, error}
 
@@ -656,7 +657,7 @@ function render(raw){
   const uvT = d.uv?.dmax[todayIdx];
   $('nowMeta').textContent = `Gefühlt ${r0(nowS.feel)}° · Heute ${r0(today.min)}° bis ${r0(today.max)}° · Wind ${r0(nowS.wind)} km/h ${compass(nowS.dir)}${uvT != null ? ` · UV bis ${uvCat(uvT).n}` : ''}`;
   $('hero').className = 'hero ' + skyClass(c.k, nowS.day);
-  document.querySelector('meta[name=theme-color]').content = nowS.day ? '#2a6fb8' : '#0b1430';
+  document.querySelector('meta[name=theme-color]').content = design === 'edel' ? '#141822' : design === 'clean' ? '#ffffff' : nowS.day ? '#2a6fb8' : '#0b1430';
   $('summary').textContent = summary(d, i0);
   $('meanLabel').textContent = weighted ? 'gewichtetes Mittel der Modelle (Regionalmodelle zählen in den ersten 48 Stunden doppelt, danach ECMWF)' : 'Mittel aller Modelle';
   let st = stampText(raw);
@@ -1473,6 +1474,19 @@ $('modelList').addEventListener('change', e => {
   if(!activeModels().length){ modelOn[id] = true; e.target.checked = true; return; }
   store.set('wx.models', modelOn);
 });
+/* Design wählen */
+const DESIGN_TXT = {'': 'Farbiger Himmel je nach Wetter, hell oder dunkel wie das iPhone.', edel: 'Dunkel mit Elfenbein und Champagner-Gold, klassische Schrift für große Zahlen.', clean: 'Weiß und schlicht, dünne Schrift, Linien statt Kästen.'};
+function showDesign(){
+  document.querySelectorAll('#designSeg button').forEach(b => b.classList.toggle('on', b.dataset.design === design));
+  $('designHint').textContent = DESIGN_TXT[design] || '';
+}
+$('designSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-design]'); if(!b) return;
+  design = b.dataset.design; store.set('wx.design', design);
+  window.applyDesign?.(design); showDesign();
+  requestAnimationFrame(() => { try{ if(data) render(data); }catch(err){ console.error(err); } });   // Grafiken lesen Farben beim Zeichnen
+});
+showDesign();
 $('weighted').addEventListener('change', e => { weighted = e.target.checked; store.set('wx.weighted', weighted); });
 $('setDlg').addEventListener('close', () => load());
 function showDayView(v){
@@ -3318,7 +3332,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 38;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 39;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';

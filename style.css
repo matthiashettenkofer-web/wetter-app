@@ -624,3 +624,7 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .widget-help code{background:var(--soft);padding:1px 6px;border-radius:6px;font-size:.92em}
 .btn-primary{border:0;border-radius:999px;background:var(--rain);color:#fff;font-weight:800;font-size:16px;padding:11px 22px;min-height:44px}
 .btn-primary:active{opacity:.8}
+
+/* ----- Design-Wahl in den Einstellungen ----- */
+.design-seg{display:flex;width:100%;max-width:420px}
+.design-seg button{flex:1}
