@@ -244,3 +244,29 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
 .map-legend{margin-top:10px;font-size:13px;color:var(--mute)}
 .map-legend summary{cursor:pointer;font-weight:700;color:var(--rain);min-height:32px;display:flex;align-items:center}
 .map-legend img{max-width:100%;background:#fff;border-radius:8px;padding:6px;margin-top:6px}
+
+/* ---------- 14 Tage: Tendenz ab Tag 11 ---------- */
+.trend-sep{list-style:none;margin:10px 0 4px;padding:8px 10px;border-radius:10px;background:var(--night);color:var(--mute);font-size:13px;font-weight:600}
+.day.trend>button{opacity:.72}
+.scol.trend{opacity:.7}
+.suv{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;color:var(--mute);min-height:16px}
+.suv i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+/* ---------- App-Modus (vom Home-Bildschirm gestartet): Bedienleiste unten ---------- */
+.dock{display:none}
+.map-wrap{isolation:isolate}
+html.app-mode .hero{padding-top:calc(max(env(safe-area-inset-top,0px),24px) + 14px)}
+@media (max-width:900px){
+  html.app-mode .top .tools{display:none}
+  html.app-mode .dock{display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:2000;
+    padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+    background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(10,20,40,.08)}
+  html.app-mode .dock button{border:0;background:var(--line);color:var(--ink);height:48px;min-width:48px;border-radius:24px;display:grid;place-items:center;flex:none}
+  html.app-mode .dock .dock-loc{flex:1;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 16px;font-weight:800;font-size:16px;background:var(--rain);color:#fff;min-width:0}
+  html.app-mode .dock .dock-loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.app-mode .dock button.spin svg{animation:spin 1s linear infinite}
+  html.app-mode main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
+.dname{line-height:1.15}
+.ddate{display:block;font-size:11px;font-weight:600;color:var(--mute)}

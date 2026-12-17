@@ -1,6 +1,6 @@
 # Mehrmodell-Wetter
 
-Wetter-App (PWA) für die nächsten 48 Stunden und 10 Tage. Sie zeigt mehrere Wettermodelle
+Wetter-App (PWA) für die nächsten 48 Stunden und 14 Tage (ab Tag 11 als Tendenz gekennzeichnet, dort rechnet praktisch nur noch ECMWF). Sie zeigt mehrere Wettermodelle
 (DWD ICON, ECMWF, MeteoSwiss, GeoSphere Austria, Météo-France, NOAA GFS, optional UKMO, KNMI, GEM)
 und deren Mittelwert samt Streuung.
 
@@ -9,6 +9,8 @@ und deren Mittelwert samt Streuung.
 - DWD MOSMIX (statistisch korrigierte Stationsvorhersage, über Bright Sky) als zusätzliche Quelle
 - Amtliche Unwetterwarnungen des DWD für die Gemeinde (über Bright Sky), farbig nach Warnstufe
 - Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
+- UV-Index nach WHO-Stufen: CAMS (Copernicus) für 5 Tage, danach NOAA GFS, über Open-Meteo
+- Vom Home-Bildschirm gestartet (App-Modus): Bedienleiste unten für Ort, Aktualisieren, Erklärungen und Einstellungen
 - Karten vom DWD-GeoServer: Niederschlagsradar mit 2-Stunden-Radarvorhersage (animiert), Satellitenbild (Wolken), Warnkarte, Blitze; Grundkarte TopPlusOpen des BKG, Kartenbibliothek Leaflet (von unpkg.com geladen, mit Integritätsprüfung)
 - Bereich „Wetterdienste erklärt“: Begriffe, alle Quellen im Detail, Rangliste, Warnstufen, kommerzielle Dienste
 - Modelle einzeln oder kombiniert anzeigen (Leiste unter der Überschrift)

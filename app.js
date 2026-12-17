@@ -20,6 +20,7 @@ const STALE_MIN = 20;
 const GPS_MIN = 10;   // Standort höchstens alle 10 Minuten neu bestimmen
 const ENS_MODELS = ['dwd_icon_seamless_eps', 'ecmwf_ifs025_ensemble'];
 const RAIN_MM = 0.1;
+const DAYS = 14;      // Vorhersagetage (ab Tag 11 rechnet praktisch nur noch ECMWF)
 const SHORT_H = 48;   // bis hierhin zählen die Regionalmodelle doppelt, danach ECMWF
 
 /* ================= Speicher ================= */
@@ -168,7 +169,7 @@ async function fetchModel(loc, id){
   const u = new URL('https://api.open-meteo.com/v1/forecast');
   u.search = new URLSearchParams({
     latitude: loc.lat, longitude: loc.lon, hourly: HOURLY, daily: DAILY,
-    models: id, timezone: 'auto', forecast_days: 10, wind_speed_unit: 'kmh'
+    models: id, timezone: 'auto', forecast_days: DAYS, wind_speed_unit: 'kmh'
   });
   const r = await fetch(u);
   if(!r.ok) throw new Error(id + ': HTTP ' + r.status);
@@ -285,11 +286,48 @@ function mosmixToOM(j, off, times, days){
 
 async function fetchEns(loc, id){
   const u = new URL('https://ensemble-api.open-meteo.com/v1/ensemble');
-  u.search = new URLSearchParams({latitude: loc.lat, longitude: loc.lon, hourly: 'precipitation', models: id, timezone: 'auto', forecast_days: 10});
+  u.search = new URLSearchParams({latitude: loc.lat, longitude: loc.lon, hourly: 'precipitation', models: id, timezone: 'auto', forecast_days: DAYS});
   const r = await fetch(u);
   if(!r.ok) throw new Error(id + ': HTTP ' + r.status);
   return r.json();
 }
+/* UV-Index: Die meisten Modelle bei Open-Meteo liefern keinen. Daher CAMS (Copernicus-Atmosphärendienst,
+   rechnet Ozon und Wolken ein, 5 Tage) und danach NOAA GFS (16 Tage). */
+async function fetchUV(loc){
+  const get = async (base, extra) => {
+    const u = new URL(base);
+    u.search = new URLSearchParams({latitude: loc.lat, longitude: loc.lon, timezone: 'auto', hourly: 'uv_index', ...extra});
+    const r = await fetch(u); if(!r.ok) throw new Error('UV: HTTP ' + r.status);
+    return (await r.json()).hourly;
+  };
+  const [cams, gfs] = await Promise.allSettled([
+    get('https://air-quality-api.open-meteo.com/v1/air-quality', {forecast_days: 5}),
+    get('https://api.open-meteo.com/v1/forecast', {models: 'ncep_gfs_seamless', forecast_days: DAYS})
+  ]);
+  return {cams: cams.value, gfs: gfs.value};
+}
+function uvSeries(u, times, days){
+  if(!u) return null;
+  const align = h => {
+    if(!h?.time || !h.uv_index) return null;
+    const idx = new Map(h.time.map((t, i) => [t, i]));
+    return times.map(t => { const i = idx.get(t); return i == null ? null : h.uv_index[i]; });
+  };
+  const a = align(u.cams), b = align(u.gfs);
+  if(!a && !b) return null;
+  const h = times.map((_, i) => a?.[i] ?? b?.[i] ?? null);
+  const src = times.map((_, i) => a?.[i] != null ? 'cams' : b?.[i] != null ? 'gfs' : null);
+  const dmax = days.map(day => { let m = null; times.forEach((t, i) => { if(t.startsWith(day) && h[i] != null) m = Math.max(m ?? 0, h[i]); }); return m; });
+  return {h, src, dmax};
+}
+/* UV-Stufen nach WHO */
+const UVC = [[3, 'niedrig', '#3a9d23'], [6, 'mäßig', '#e0b800'], [8, 'hoch', '#f26a00'], [11, 'sehr hoch', '#d8001d'], [Infinity, 'extrem', '#6b49c8']];
+const uvCat = v => { const n = Math.round(v ?? 0); const c = UVC.find(x => n < x[0]); return {n, t: c[1], c: c[2]}; };
+const uvAdvice = n => n >= 8 ? 'Sehr hohe UV-Belastung: zwischen 11 und 16 Uhr möglichst im Schatten oder drinnen bleiben, Sonnenschutz unbedingt nötig.'
+  : n >= 6 ? 'Hohe UV-Belastung: mittags Schatten suchen, Kleidung, Hut, Sonnenbrille und Sonnencreme.'
+  : n >= 3 ? 'Mäßige UV-Belastung: zur Mittagszeit Sonnenschutz empfohlen.'
+  : 'Niedrige UV-Belastung: kein besonderer Sonnenschutz nötig.';
+
 /* Regenwahrscheinlichkeit = Anteil der Ensemble-Läufe mit Niederschlag */
 function ensProb(list, times, days){
   const members = [];   // je Lauf: Array über times
@@ -413,7 +451,7 @@ async function load(force = false){
   const key = `wx.cache.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
   const cached = store.get(key, null);
   const models = activeModels();
-  const sig = models.map(m => m.id).join(',');
+  const sig = 'd' + DAYS + ':' + models.map(m => m.id).join(',');
   if(cached && cached.sig === sig){
     render(cached);
     if(!force && Date.now() - cached.at < STALE_MIN * 60e3) return;
@@ -421,6 +459,7 @@ async function load(force = false){
   $('refreshBtn').classList.add('spin');
   try{
     const ensP = Promise.allSettled(ENS_MODELS.map(id => fetchEns(loc, id)));
+    const uvP = fetchUV(loc).catch(() => null);
     const res = await Promise.allSettled(models.map(m => m.src === 'mosmix' ? fetchMosmix(loc) : fetchModel(loc, m.id)));
     const ok = [];
     res.forEach((r, i) => { if(r.status === 'fulfilled' && (r.value?.hourly?.time || r.value?.weather)) ok.push({m: models[i], d: r.value}); });
@@ -431,6 +470,7 @@ async function load(force = false){
     merged.failed = res.map((r, i) => r.status === 'rejected' ? models[i].name : null).filter(Boolean);
     const ens = (await ensP).filter(r => r.status === 'fulfilled').map(r => r.value);
     merged.ens = ensProb(ens, merged.times, merged.days);
+    merged.uv = uvSeries(await uvP, merged.times, merged.days);
     pruneCache();
     store.set(key, merged);
     render(merged);
@@ -580,7 +620,8 @@ function render(raw){
   $('nowIcon').innerHTML = iconSVG(nowS.code, nowS.day);
   $('nowTemp').textContent = r0(nowS.t) + '°';
   $('nowCond').textContent = c.t;
-  $('nowMeta').textContent = `Gefühlt ${r0(nowS.feel)}° · Heute ${r0(today.min)}° bis ${r0(today.max)}° · Wind ${r0(nowS.wind)} km/h ${compass(nowS.dir)}`;
+  const uvT = d.uv?.dmax[todayIdx];
+  $('nowMeta').textContent = `Gefühlt ${r0(nowS.feel)}° · Heute ${r0(today.min)}° bis ${r0(today.max)}° · Wind ${r0(nowS.wind)} km/h ${compass(nowS.dir)}${uvT != null ? ` · UV bis ${uvCat(uvT).n}` : ''}`;
   $('hero').className = 'hero ' + skyClass(c.k, nowS.day);
   document.querySelector('meta[name=theme-color]').content = nowS.day ? '#2a6fb8' : '#0b1430';
   $('summary').textContent = summary(d, i0);
@@ -594,6 +635,7 @@ function render(raw){
   drawHours(d, i0);
   drawRain(d, i0);
   drawWind(d, i0);
+  drawUV(d, i0);
   if(dayView === 'strip') renderStrip(d, todayStr); else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
   mapSetLoc(loc);
@@ -626,6 +668,8 @@ function summary(d, i0){
       parts.push(maybe ? `Weitgehend trocken, ab ${+hh(maybe.t)} Uhr geringes Niederschlagsrisiko (${Math.round(Math.max(...hs.map(h => h.p)) * 100)} %).` : `Die nächsten ${N} Stunden trocken.`);
     }
   }
+  const uvMax = d.uv ? Math.max(0, ...d.uv.h.slice(i0, i0 + N).filter(v => v != null)) : 0;
+  if(uvMax >= 5.5) parts.push(`UV-Index bis ${uvCat(uvMax).n} (${uvCat(uvMax).t}): Sonnenschutz.`);
   const gmax = Math.max(...hs.map(h => h.s.gust ?? 0));
   if(gmax >= 75) parts.push(`Sturmböen bis ${Math.round(gmax)} km/h möglich.`);
   else if(gmax >= 50) parts.push(`Windböen bis ${Math.round(gmax)} km/h.`);
@@ -885,6 +929,67 @@ function drawWind(d, i0){
     : 'Kein Sturm in Sicht.';
 }
 
+/* ----- UV-Index: Balken nach WHO-Stufen ----- */
+function drawUV(d, i0){
+  const svg = $('uvChart');
+  const uv = d.uv;
+  const N = Math.min(48, d.times.length - i0);
+  if(!uv || uv.h.slice(i0, i0 + N).every(v => v == null)){
+    svg.innerHTML = ''; svg.setAttribute('width', 0);
+    $('uvHead').innerHTML = '<div><b>–</b><span>UV-Index gerade nicht verfügbar</span></div>';
+    $('uvVerdict').textContent = '';
+    return;
+  }
+  const V = Array.from({length: N}, (_, k) => uv.h[i0 + k]);
+  const step = 30, padL = 22, padR = 30;
+  const W = padL + padR + step * (N - 1), H = 240;
+  svg.setAttribute('width', W);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const x = k => padL + k * step;
+  const yTop = 30, yBot = 196, yTime = 228;
+  const vMax = Math.max(6.5, ...V.map(v => (v ?? 0) * 1.15 + .5));
+  const y = v => yBot - Math.min(v, vMax) / vMax * (yBot - yTop);
+  const css = getComputedStyle(document.documentElement);
+  const mute = css.getPropertyValue('--mute').trim() || '#667';
+  const line = css.getPropertyValue('--line').trim() || '#ddd';
+  let o = '';
+  V.forEach((v, k) => { if(!(v > 0.05)) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
+  for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00'){
+    o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
+    o += `<text x="${x(k) - step/2 + 5}" y="${yTop - 14}" font-size="12" font-weight="800" fill="${mute}">${WD[dateOf(d.times[i0 + k]).getDay()]}</text>`;
+  }
+  [3, 6, 8, 11].filter(v => v < vMax).forEach(v => {
+    const c = uvCat(v);
+    o += `<line x1="${padL - step/2}" y1="${y(v)}" x2="${W - padR + step/2}" y2="${y(v)}" stroke="${c.c}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    o += `<text x="${W - 4}" y="${y(v) - 4}" text-anchor="end" font-size="11" font-weight="800" fill="${c.c}">${v}</text>`;
+  });
+  o += `<line x1="${padL - step/2}" y1="${yBot}" x2="${W - padR + step/2}" y2="${yBot}" stroke="${line}"/>`;
+  V.forEach((v, k) => {
+    if(v == null || v < 0.05) return;
+    const c = uvCat(v);
+    o += `<rect x="${x(k) - step * .36}" y="${y(v)}" width="${step * .72}" height="${yBot - y(v)}" rx="4" fill="${c.c}"/>`;
+    const peak = (V[k - 1] ?? -1) <= v && (V[k + 1] ?? -1) < v;
+    if(v >= 0.5 && (peak || k % 2 === 0)) o += `<text x="${x(k)}" y="${y(v) - 5}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${c.n}</text>`;
+  });
+  V.forEach((_, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
+  svg.innerHTML = o;
+
+  // Kennzahlen: heute und morgen
+  const today = d.times[i0].slice(0, 10);
+  const peakOf = day => { let best = -1; V.forEach((v, k) => { if(v != null && d.times[i0 + k].startsWith(day) && (best < 0 || v > V[best])) best = k; }); return best; };
+  const tm = dateOf(today); tm.setDate(tm.getDate() + 1);
+  const tmStr = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, '0')}-${String(tm.getDate()).padStart(2, '0')}`;
+  const cell = (k, lbl) => {
+    if(k < 0) return '';
+    const c = uvCat(V[k]);
+    return `<div><b style="color:${c.n >= 3 ? c.c : 'var(--ink)'}">UV ${c.n}</b><span>${lbl}: ${c.t}${V[k] >= 0.5 ? `, Höchstwert gegen ${+hh(d.times[i0 + k])} Uhr` : ''}</span></div>`;
+  };
+  const kT = peakOf(today), kM = peakOf(tmStr);
+  $('uvHead').innerHTML = cell(kT, 'heute (ab jetzt)') + cell(kM, 'morgen');
+  const top = Math.max(kT >= 0 ? V[kT] : 0, kM >= 0 ? V[kM] : 0);
+  $('uvVerdict').textContent = uvAdvice(uvCat(top).n);
+}
+
 /* ----- Modell-Auswahl (Chips) ----- */
 function renderChips(raw){
   const all = !sel || raw.models.every(id => sel.includes(id));
@@ -897,6 +1002,13 @@ function renderChips(raw){
 
 /* ----- Tagesliste ----- */
 const DROP = '<svg class="drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1z" fill="currentColor"/></svg>';
+/* Ab Tag 11 nur noch Tendenz: dort rechnen praktisch nur noch ECMWF (und GFS, falls eingeschaltet) */
+const TREND_AT = 10;
+function trendText(d, j){
+  const s = dayStats(d, j);
+  const names = d.models.filter((_, mi) => s.perMax[mi] != null).map(id => MODELS.find(m => m.id === id).name);
+  return `Ab hier Tendenz: Nur noch ${names.length ? names.join(', ') : 'wenige Modelle'} ${names.length === 1 ? 'rechnet' : 'rechnen'} so weit. Trefferquote deutlich geringer.`;
+}
 function renderDays(d, todayStr, nowT){
   const start = Math.max(0, d.days.indexOf(todayStr));
   const list = [];
@@ -912,9 +1024,11 @@ function renderDays(d, todayStr, nowT){
       ? `<span class="drain"><b>${fmt1(s.p)}</b>${DROP}<span>${Math.round(share * 100)} %</span></span>`
       : `<span class="dicon">${iconSVG(s.code, true)}</span>`;
     const isToday = date === todayStr && nowT != null;
-    return `<li class="day">
+    const trend = j - start >= TREND_AT;
+    const sep = j - start === TREND_AT ? `<li class="trend-sep">${trendText(d, j)}</li>` : '';
+    return `${sep}<li class="day${trend ? ' trend' : ''}">
       <button aria-expanded="${open === date}" data-day="${date}" aria-label="${dayName(date, todayStr)}, ${dayShort(date)}">
-        <span class="dname">${date === todayStr ? 'Heute' : WD[dateOf(date).getDay()]}</span>
+        <span class="dname">${date === todayStr ? 'Heute' : WD[dateOf(date).getDay()]}<small class="ddate">${dateOf(date).getDate()}.${dateOf(date).getMonth() + 1}.</small></span>
         ${mid}
         <span class="dmin">${r0(s.min)}°</span>
         <span class="range" title="Spanne der Modelle: Tiefst ${r0(s.minLo)}…${r0(s.minHi)}°, Höchst ${r0(s.maxLo)}…${r0(s.maxHi)}°">
@@ -949,12 +1063,14 @@ function renderStrip(d, todayStr){
     const dp = useEns(d) ? d.ens.dprob[j] : null;
     const share = dp != null ? dp : (s.pN ? s.wetN / s.pN : 0);
     const name = date === todayStr ? 'Heute' : `${WD[dateOf(date).getDay()]} ${dateOf(date).getDate()}.`;
-    return `<button class="scol${open === date ? ' on' : ''}" data-day="${date}" aria-expanded="${open === date}" style="width:${colW}px">
+    const uv = d.uv?.dmax[j];
+    return `<button class="scol${open === date ? ' on' : ''}${j - start >= TREND_AT ? ' trend' : ''}" data-day="${date}" aria-expanded="${open === date}" style="width:${colW}px">
       <span class="sname">${name}</span>
       <span class="sicons"><span>${iconSVG(dayC, true)}</span><span>${nightC != null ? iconSVG(nightC, false) : ''}</span></span>
       <span class="stemp">${r0(s.max)}° <i>|</i> ${r0(s.min)}°</span>
       <span class="sprob">${DROP}${Math.round(share * 100)} %</span>
       <span class="smm">${s.p != null && s.p >= 0.1 ? fmt1(s.p) + ' mm' : ''}</span>
+      <span class="suv">${uv != null ? `<i style="background:${uvCat(uv).c}"></i>UV ${uvCat(uv).n}` : ''}</span>
     </button>`;
   }).join('');
   // Kurve über alle Tage
@@ -1006,7 +1122,9 @@ function dayDetail(d, j, s){
   }).join('');
   const sr = s.sunrise ? s.sunrise.slice(11, 16) : '–', ss = s.sunset ? s.sunset.slice(11, 16) : '–';
   const sun = s.sun != null ? `${fmt1(s.sun / 3600)} h Sonne · ` : '';
-  return `<div class="ddetail"><p class="hint" style="margin:0 0 6px">${dayShort(d.days[j])} · ${esc(cond(s.code).t)} · ${sun}Sonne ${sr}–${ss} Uhr · Böen bis ${r0(s.gust)} km/h</p>
+  const uv = d.uv?.dmax[j], uvTxt = uv != null ? ` · UV-Index bis ${uvCat(uv).n} (${uvCat(uv).t})` : '';
+  const few = s.n <= 2 && d.models.length > 2 ? `<p class="hint" style="margin:0 0 6px">Nur noch ${s.n === 1 ? 'ein Modell rechnet' : 'zwei Modelle rechnen'} so weit: Tendenz, keine verlässliche Vorhersage.</p>` : '';
+  return `<div class="ddetail"><p class="hint" style="margin:0 0 6px">${dayShort(d.days[j])} · ${esc(cond(s.code).t)} · ${sun}Sonne ${sr}–${ss} Uhr · Böen bis ${r0(s.gust)} km/h${uvTxt}</p>${few}
     <div class="scroll"><table><thead><tr><th>Modell</th><th>Min</th><th>Max</th><th>mm</th><th>Wetter</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function tCol(t){
@@ -1021,7 +1139,7 @@ function tCol(t){
 function renderAgree(d, todayStr){
   const start = Math.max(0, d.days.indexOf(todayStr));
   const rows = [];
-  for(let j = start; j < Math.min(d.days.length, start + 10); j++){
+  for(let j = start; j < Math.min(d.days.length, start + DAYS); j++){
     const s = dayStats(d, j);
     if(s.n < 2) continue;
 
@@ -1209,10 +1327,10 @@ $('warn').addEventListener('toggle', e => {
 }, true);
 let tab = store.get('wx.tab', 'temp');
 function showTab(t){
-  tab = ['temp', 'rain', 'wind'].includes(t) ? t : 'temp';
+  tab = ['temp', 'rain', 'wind', 'uv'].includes(t) ? t : 'temp';
   store.set('wx.tab', tab);
   document.querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  ['temp', 'rain', 'wind'].forEach(x => $('pane-' + x).toggleAttribute('hidden', x !== tab));
+  ['temp', 'rain', 'wind', 'uv'].forEach(x => $('pane-' + x).toggleAttribute('hidden', x !== tab));
   $('modelSwitch').toggleAttribute('hidden', tab !== 'temp');
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); });
@@ -1530,6 +1648,12 @@ if('IntersectionObserver' in window){
   const io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)){ io.disconnect(); initMap(); } }, {rootMargin: '300px'});
   io.observe($('map'));
 }else initMap();
+
+/* ================= Bedienleiste unten (App-Modus) ================= */
+$('dock').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if(b) $(b.dataset.go).click(); });
+new MutationObserver(() => { $('dockLoc').textContent = $('locName').textContent; }).observe($('locName'), {childList: true, characterData: true, subtree: true});
+new MutationObserver(() => { $('dockRefresh').classList.toggle('spin', $('refreshBtn').classList.contains('spin')); }).observe($('refreshBtn'), {attributes: true, attributeFilter: ['class']});
+$('dockLoc').textContent = $('locName').textContent;
 
 /* ================= Start ================= */
 $('showModels').checked = store.get('wx.showModels', false);

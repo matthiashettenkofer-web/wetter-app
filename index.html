@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wetter">
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* Als App vom Home-Bildschirm gestartet? Dann Bedienleiste unten (siehe style.css) */
+if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /[?&]app\b/.test(location.search)) document.documentElement.classList.add('app-mode');</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -50,7 +52,7 @@
     <div class="tabs" id="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="temp">Temperatur</button>
       <button class="tab" role="tab" data-tab="rain">Niederschlag</button>
-      <button class="tab" role="tab" data-tab="wind">Wind</button>
+      <button class="tab" role="tab" data-tab="wind">Wind</button><button class="tab" role="tab" data-tab="uv">UV</button>
     </div>
     <div id="pane-temp">
       <div id="legend" class="legend" hidden></div>
@@ -67,6 +69,12 @@
       <p id="windVerdict" class="verdict"></p>
       <div class="scroll chart-wrap"><svg id="windChart" class="wind-chart" role="img" aria-label="Wind und Böen der nächsten 48 Stunden"></svg></div>
       <p class="hint">Breite helle Balken = Böen, schmale kräftige Balken = Mittelwind (km/h). Gestrichelte Linien = DWD-Warnschwellen: 50 Windböen, 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige Böen. Pfeile zeigen, wohin der Wind weht.</p>
+    </div>
+    <div id="pane-uv" hidden>
+      <div id="uvHead" class="rain-head wind-head"></div>
+      <p id="uvVerdict" class="verdict"></p>
+      <div class="scroll chart-wrap"><svg id="uvChart" class="wind-chart" role="img" aria-label="UV-Index der nächsten 48 Stunden"></svg></div>
+      <p class="hint">UV-Index nach WHO: 0–2 niedrig, 3–5 mäßig, 6–7 hoch, 8–10 sehr hoch, ab 11 extrem. Quelle: Copernicus-Atmosphärendienst CAMS (rechnet Ozon und Wolken ein) für die ersten 5 Tage, danach NOAA GFS. Ein Wert für alle Modelle.</p>
     </div>
   </section>
 
@@ -99,7 +107,7 @@
     </div>
     <ol id="days" class="days"></ol>
     <div id="daysStrip" hidden></div>
-    <p class="hint" id="dayHint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen.</p>
+    <p class="hint" id="dayHint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen. Ab Tag 11 nur noch Tendenz: So weit rechnet praktisch nur noch ECMWF.</p>
   </section>
 
   <section class="card" aria-labelledby="hcmp">
@@ -113,6 +121,13 @@
     <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
   </footer>
 </main>
+
+<nav id="dock" class="dock" aria-label="Schnellzugriff">
+  <button class="dock-loc" data-go="locBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg><span id="dockLoc">Ort</span></button>
+  <button data-go="refreshBtn" id="dockRefresh" aria-label="Aktualisieren"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button data-go="infoBtn" aria-label="Wetterdienste erklärt"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></svg></button>
+  <button data-go="setBtn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+</nav>
 
 <dialog id="locDlg" class="sheet">
   <form method="dialog" class="sheet-head"><h2>Orte</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
