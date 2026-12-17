@@ -210,7 +210,7 @@ function text(stack, str, size, opt = {}){
     : opt.weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.mediumSystemFont(size);
   t.textColor = opt.color || C.ink;
   t.lineLimit = opt.lines || 1;
-  if(opt.scale) t.minimumScaleFactor = opt.scale;
+  t.minimumScaleFactor = opt.scale || .6;   // lieber etwas kleiner als „…“
   return t;
 }
 function symbol(stack, name, size, color){
@@ -312,14 +312,16 @@ function colSymbol(stack, k, day, size){
   const sunny = day && (k === 'clear' || k === 'mostly');
   symbol(stack, symbolName(k, day), size, sunny ? SUN_TINT : C.ink);
 }
-function centered(col, fn){ const r = col.addStack(); r.layoutHorizontally(); r.addSpacer(); fn(r); r.addSpacer(); return r; }
+// Zentrieren über eine feste Breite: flexible Abstände sind in Scriptable mindestens ~8 pt breit und würden den Text kürzen
+let COL_W = 37;
+function centered(col, fn){ const r = col.addStack(); r.layoutHorizontally(); r.centerAlignContent(); r.size = new Size(COL_W, 0); const el = fn(r); if(el?.centerAlignText) el.centerAlignText(); return r; }
 function probText(row, p){
   const v = Math.round(p * 100);
-  text(row, v + '\u00a0%', 11, {weight: 'semibold', color: v >= 20 ? C.rain : C.faint2});
+  return text(row, v + '\u00a0%', 11, {weight: 'semibold', color: v >= 20 ? C.rain : C.faint2});
 }
 function outlook(place, data, a){
   const w = new ListWidget(); background(w, a); w.setPadding(10, 8, 10, 8);
-  const OFF = 30, COLW = 37;   // 8 Spalten passen auch auf schmale iPhones
+  const OFF = 30, COLW = 37; COL_W = COLW;   // 8 Spalten passen auch auf schmale iPhones
   const row = w.addStack(); row.layoutHorizontally(); row.spacing = 6;
   // Stunden
   const hs = [0, 2, 4, 6].map(k => a.hours[k]).filter(Boolean);
