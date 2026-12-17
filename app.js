@@ -1365,7 +1365,7 @@ const MAPS = {
   radar: {
     group: 'now', name: 'Niederschlag', anim: true, step: 5, past: 24, opacity: .85,
     cand: ['dwd:Radar_rv_product_1x1km_ger', 'dwd:Niederschlagsradar', 'dwd:RX-Produkt'],
-    fc:   ['dwd:WN-Produkt', 'dwd:FX-Produkt'],   // Radar-Vorhersage (Nowcasting) bis 2 Stunden
+    fc:   ['dwd:Radar_wn-product_1x1km_ger', 'dwd:WN-Produkt', 'dwd:FX-Produkt'],   // Radar-Vorhersage (Nowcasting) bis 2 Stunden
     hint: 'Radarbild des DWD, alle 5 Minuten neu, für die letzten 2 Stunden. Rechts von „jetzt“ folgt die Radar-Vorhersage des DWD (Nowcasting): das aktuelle Regenfeld wird mit seiner Zugrichtung bis zu 2 Stunden fortgeschrieben. Für längere Zeiträume: Gruppe „Vorhersage“.'
   },
   sat: {
@@ -1389,18 +1389,18 @@ const MAPS = {
     cand: ['dwd:Icon-eu_reg00625_fd_sl_TOTPREC01H', 'dwd:Icon-eu_reg00625_fd_sl_TOTPREC03H'],
     hint: 'Niederschlag je Stunde aus dem Modell ICON-EU des DWD (Gitter ca. 7 km), bis 3 Tage voraus. Ein Modellbild, keine Messung: Lage und Stärke einzelner Schauer sind unsicher, großräumiger Regen wird gut getroffen.'
   },
-  f_ww: {
-    group: 'fc', name: 'Wetter', model: 'ICON-EU', step: 1, opacity: .8,
-    cand: ['dwd:Icon-eu_reg00625_fd_sl_WW'],
-    hint: 'Signifikantes Wetter aus ICON-EU: wo das Modell Regen, Schnee, Schauer, Gewitter, Nebel oder Bewölkung erwartet. Die Farben erklärt die Legende.'
+  f_rain24: {
+    group: 'fc', name: 'Regen 24 h', model: 'ICON-EU', step: 6, align: true, opacity: .85,
+    cand: ['dwd:Icon-eu_reg00625_fd_sl_TOTPREC24H', 'dwd:Icon_reg025_fd_sl_TOTPREC24H'],
+    hint: 'Niederschlagssumme der jeweils letzten 24 Stunden aus ICON-EU. Gut, um zu sehen, wo es über einen ganzen Tag viel regnet oder schneit (Schnee als Wassermenge in mm).'
   },
   f_t2m: {
-    group: 'fc', name: 'Temperatur', model: 'ICON', step: 3, opacity: .65,
+    group: 'fc', name: 'Temperatur', model: 'ICON', step: 6, align: true, opacity: .65,
     cand: ['dwd:Icon_reg025_fd_sl_T2M'],
-    hint: 'Temperatur in 2 m Höhe aus dem globalen ICON (Gitter ca. 25 km). Gut für den großräumigen Überblick (Kaltluft, Warmluft), für Täler und Berge zu grob.'
+    hint: 'Temperatur in 2 m Höhe aus dem globalen ICON (Gitter ca. 25 km). Gut für den großräumigen Überblick (Kaltluft, Warmluft), für Täler und Berge zu grob. Der DWD liefert diese Karte alle 6 Stunden.'
   },
   f_wind: {
-    group: 'fc', name: 'Wind', model: 'ICON', step: 3, opacity: .9,
+    group: 'fc', name: 'Wind', model: 'ICON', step: 6, align: true, opacity: .9,
     cand: ['dwd:Icon_reg025_fd_sl_UV10M'],
     hint: 'Wind in 10 m Höhe aus dem globalen ICON. Zeigt, wo Sturmfelder durchziehen; einzelne Böen vor Ort stehen im Reiter „Wind“ oben.'
   },
@@ -1410,7 +1410,7 @@ const MAPS = {
     hint: 'Pollenflug-Gefahrenindex des DWD nach Regionen (alle Pollenarten zusammen, die stärkste zählt). Einzelne Pollenarten für deinen Ort stehen im Bereich „Pollenflug“. Außerhalb der Pollensaison ist die Karte leer.'
   },
   f_pmsl: {
-    group: 'fc', name: 'Luftdruck', model: 'ICON-EU', step: 3, opacity: 1,
+    group: 'fc', name: 'Luftdruck', model: 'ICON-EU', step: 3, align: true, opacity: 1,
     cand: ['dwd:Icon-eu_reg00625_fd_sl_QFF', 'dwd:Icon_reg025_fd_sl_PMSL'],
     hint: 'Luftdruck auf Meereshöhe als Linien gleichen Drucks (Isobaren). Hochdruck bringt meist ruhiges Wetter, Tiefs Wolken, Regen und Wind. Je enger die Linien, desto stärker der Wind.'
   }
@@ -1516,10 +1516,12 @@ function fcFrames(cfg, name, meta){
   const run = six.find(t => now - t >= 5 * H) ?? six.at(-1) ?? Math.floor((now - 5 * H) / (6 * H)) * 6 * H;
   const start = Math.floor(now / H) * H, end = start + FC_HOURS * H;
   let cand = meta?.times?.filter(t => t >= start && t <= end && t > run);
-  if(!cand?.length){ cand = []; for(let t = start; t <= end; t += cfg.step * H) if(t > run) cand.push(t); }
+  if(!cand?.length){ cand = []; for(let t = start; t <= end; t += (cfg.align ? 1 : cfg.step) * H) if(t > run) cand.push(t); }
   const step = (t) => t - start < 24 * H ? cfg.step : Math.max(3, cfg.step);
   const out = [];
-  cand.forEach(t => { if(((t - start) / H) % step(t) === 0 || !out.length) out.push(t); });
+  // align: nur volle UTC-Termine (00/06/12/18 Uhr bzw. alle 3 Stunden), andere lehnt der DWD ab
+  if(cfg.align) cand.forEach(t => { if(t % (step(t) * H) === 0) out.push(t); });
+  else cand.forEach(t => { if(((t - start) / H) % step(t) === 0 || !out.length) out.push(t); });
   return {run, times: out};
 }
 async function findForecastLayer(cfg){
@@ -1722,7 +1724,7 @@ function mapFail(){
   mapS.ov?.setUrl('data:,');
   $('mapBar').hidden = true;
   mapMsg('');
-  $('mapMsg').innerHTML = 'Der Kartendienst des DWD antwortet gerade nicht oder kennt diese Karte nicht mehr. <a href="https://www.dwd.de/DE/leistungen/radarbild_film/radarbild_film.html" target="_blank" rel="noopener">Karten auf dwd.de</a>';
+  $('mapMsg').innerHTML = `Die Karte „${esc(MAPS[mapS.kind]?.name || '')}“ liefert der DWD gerade nicht (Dienst gestört oder Karte eingestellt). Die anderen Karten sind davon meist nicht betroffen. <a href="https://www.dwd.de/DE/leistungen/radarbild_film/radarbild_film.html" target="_blank" rel="noopener">Karten auf dwd.de</a>`;
   $('mapMsg').hidden = false;
 }
 function renderLegend2(layer){
@@ -1783,7 +1785,7 @@ function renderMapTabs(){
     .map(([k, c]) => `<button class="tab${k === mapS.kind ? ' on' : ''}" role="tab" aria-selected="${k === mapS.kind}" data-map="${k}">${c.name}</button>`).join('');
 }
 function showMap(kind){
-  mapS.kind = MAPS[kind] ? kind : 'radar';
+  mapS.kind = MAPS[kind] ? kind : String(kind).startsWith('f_') ? 'f_rain' : 'radar';   // entfernte Karten (z. B. „Wetter“) ersetzen
   store.set('wx.map', mapS.kind);
   if(MAPS[mapS.kind].group === 'fc') store.set('wx.mapFc', mapS.kind); else store.set('wx.mapNow', mapS.kind);
   renderMapTabs();
@@ -1805,7 +1807,8 @@ function refreshMap(){
 $('mapTabs').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if(b) showMap(b.dataset.map); });
 $('mapGroups').addEventListener('click', e => {
   const b = e.target.closest('[data-mgroup]'); if(!b || b.dataset.mgroup === groupOf(mapS.kind)) return;
-  showMap(b.dataset.mgroup === 'fc' ? store.get('wx.mapFc', 'f_rain') : store.get('wx.mapNow', 'radar'));
+  const k = b.dataset.mgroup === 'fc' ? store.get('wx.mapFc', 'f_rain') : store.get('wx.mapNow', 'radar');
+  showMap(MAPS[k] ? k : b.dataset.mgroup === 'fc' ? 'f_rain' : 'radar');
 });
 $('mapPlay').addEventListener('click', toggleAnim);
 $('mapTime').addEventListener('input', e => { stopAnim(); showFrame(+e.target.value); preload(+e.target.value + 1, 2); });
