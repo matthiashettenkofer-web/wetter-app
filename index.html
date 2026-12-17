@@ -52,9 +52,19 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     <h3 class="hist-h">Temperatur</h3>
     <div class="scroll chart-wrap"><svg id="histT" class="hist-chart" role="img" aria-label="Temperatur im Rückblick"></svg></div>
     <p class="hint" id="histTHint"></p>
+    <div id="histExtra" hidden>
+      <h3 class="hist-h">Abweichung vom Mittel</h3>
+      <div class="scroll chart-wrap"><svg id="histA" class="hist-chart" role="img" aria-label="Abweichung der Monatstemperatur vom Mittel"></svg></div>
+      <p class="hint" id="histAHint"></p>
+      <h3 class="hist-h">Jeder Tag im Verlauf</h3>
+      <div class="scroll chart-wrap"><svg id="histD" class="hist-chart" role="img" aria-label="Tiefst- und Höchstwerte jedes Tages"></svg></div>
+      <p class="hint" id="histDHint"></p>
+    </div>
     <h3 class="hist-h">Niederschlag</h3>
     <div class="scroll chart-wrap"><svg id="histP" class="hist-chart" role="img" aria-label="Niederschlag im Rückblick"></svg></div>
     <p class="hint" id="histPHint"></p>
+    <h3 class="hist-h">Tageswerte</h3>
+    <div id="histDays"></div>
     <p class="hint" id="histSrc"></p>
   </section>
 

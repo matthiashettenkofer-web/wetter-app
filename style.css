@@ -311,3 +311,18 @@ main.view-hist [data-sec]{display:none!important}
 .pollen-calm{font-weight:700;margin:4px 0}
 .pollen-region{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:700;margin-top:10px}
 .pollen-region select{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px;min-height:44px;max-width:100%}
+
+/* ---------- Rückblick: Tagesliste ---------- */
+.hist-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.hist-table th,.hist-table td{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.hist-table th:first-child{text-align:left;font-weight:700}
+.hist-table thead th{font-size:12px;color:var(--mute);font-weight:700;position:sticky;top:0;background:var(--card)}
+.hist-table .frost{color:#3d7be0;font-weight:700}
+.hist-table .hot{color:#e8463a;font-weight:700}
+.hist-table .warm{color:#e07b00;font-weight:700}
+.hist-table .wet{color:var(--rain);font-weight:700}
+.hist-table .mute{color:var(--mute)}
+.hist-month{border-bottom:1px solid var(--line)}
+.hist-month summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;padding:10px 2px;cursor:pointer;min-height:44px}
+.hist-month summary span{color:var(--mute);font-size:13px}
+.hist-month[open] summary{color:var(--rain)}

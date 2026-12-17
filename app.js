@@ -1934,7 +1934,9 @@ function renderHist(data, norm){
   if(histP === '12') tiles.push(['Sommertage', cnt(d => (d.tx ?? 0) >= 25), 'Höchst ab 25°'], ['Eistage', cnt(d => (d.tx ?? 9) < 0), 'ganztags unter 0°']);
   const span = histP === '12' ? `${MON[dateOf(sel[0].t).getMonth()]} ${dateOf(sel[0].t).getFullYear()} bis gestern` : `${dLbl(sel[0])} bis ${dLbl(sel.at(-1))}`;
   $('histTiles').innerHTML = `<p class="hint hist-span">${span}</p>` + tiles.map(([k, v, s]) => `<div class="htile"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
-  if(histP === '12') drawHistMonths(sel, norm, nD); else drawHistDays(sel, norm, nD);
+  $('histExtra').hidden = histP !== '12';
+  if(histP === '12'){ drawHistMonths(sel, norm, nD); drawHistYearDays(sel, norm, nD); } else drawHistDays(sel, norm, nD);
+  renderDayList(sel, nD);
   const anyRec = !data.src?.arch;
   $('histSrc').textContent = `Daten: Open-Meteo, Reanalyse (ERA5/ERA5-Land von Copernicus) und Analysen des ECMWF-Modells${anyRec ? ', ergänzt um die jüngsten Modellanalysen' : ''}. Das sind berechnete Werte auf einem Gitter von 9 bis 25 km, keine Stationsmessung; Gewitterregen und Nachtfrost in Senken können vor Ort abweichen. ${norm ? 'Mittel = Durchschnitt 1991–2020 (internationale Referenzperiode), aus derselben Quelle.' : 'Vergleichswerte 1991–2020 gerade nicht verfügbar.'}`;
 }
@@ -2021,6 +2023,9 @@ function drawHistMonths(sel, norm, nD){
     m.pn = norm ? sum(m.days.map(d => nD(d, 'p'))) : null;
     const [y, mo] = m.k.split('-').map(Number);
     m.full = new Date(y, mo, 0).getDate() === m.days.length;
+    m.txm = avg(m.days.map(d => d.tx)); m.tnm = avg(m.days.map(d => d.tn));
+    m.txAbs = Math.max(...m.days.map(d => d.tx ?? -99)); m.tnAbs = Math.min(...m.days.map(d => d.tn ?? 99));
+    m.ntx = norm ? avg(m.days.map(d => nD(d, 'tx'))) : null; m.ntn = norm ? avg(m.days.map(d => nD(d, 'tn'))) : null;
     m.lbl = MON[mo - 1]; m.y = y;
   });
   const n = M.length, step = 52, padL = 30, padR = 12;
@@ -2029,9 +2034,42 @@ function drawHistMonths(sel, norm, nD){
     o.s += `<text x="${x}" y="${o.H - 20}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${m.lbl}${m.full ? '' : '*'}</text>`;
     if(i === 0 || m.lbl === 'Jan') o.s += `<text x="${x}" y="${o.H - 5}" text-anchor="middle" font-size="10" fill="${mute}">${m.y}</text>`;
   });
+  // Temperatur, wie sie war: Balken = mittlerer Tiefst- bis mittlerer Höchstwert, dünne Linie = tiefster bis höchster Wert
+  {
+    const svg = $('histT'), W = padL + padR + step * n, H = 300, yTop = 30, yBot = 248;
+    const {mute, line} = chartBase(svg, W, H);
+    const o = {s: '', H};
+    const vals = M.flatMap(m => [m.txAbs, m.tnAbs, m.ntx, m.ntn]).filter(v => v != null && Math.abs(v) < 90);
+    let lo = Math.floor(Math.min(...vals) - 2), hi = Math.ceil(Math.max(...vals) + 3);
+    const y = v => yBot - (v - lo) / (hi - lo || 1) * (yBot - yTop);
+    const g = (hi - lo) > 30 ? 10 : 5;
+    for(let v = Math.ceil(lo / g) * g; v <= hi; v += g){
+      o.s += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.6"' : 'stroke-dasharray="3 4"'}/>`;
+      o.s += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v}°</text>`;
+    }
+    M.forEach((m, i) => {
+      const x = padL + step * (i + .5), bw = step * .44;
+      if(m.txm == null || m.tnm == null) return;
+      o.s += `<line x1="${x}" y1="${y(m.txAbs)}" x2="${x}" y2="${y(m.tnAbs)}" stroke="${mute}" stroke-width="1.5" opacity=".6"/>`;
+      o.s += `<line x1="${x - 5}" y1="${y(m.txAbs)}" x2="${x + 5}" y2="${y(m.txAbs)}" stroke="${mute}" stroke-width="1.5"/><line x1="${x - 5}" y1="${y(m.tnAbs)}" x2="${x + 5}" y2="${y(m.tnAbs)}" stroke="${mute}" stroke-width="1.5"/>`;
+      o.s += `<defs><linearGradient id="mg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tCol(m.txm)}"/><stop offset="1" stop-color="${tCol(m.tnm)}"/></linearGradient></defs>`;
+      o.s += `<rect x="${x - bw / 2}" y="${y(m.txm)}" width="${bw}" height="${Math.max(3, y(m.tnm) - y(m.txm))}" rx="${bw / 2}" fill="url(#mg${i})" opacity="${m.full ? 1 : .6}"/>`;
+      if(m.ntx != null){
+        o.s += `<line x1="${x - bw / 2 - 5}" y1="${y(m.ntx)}" x2="${x + bw / 2 + 5}" y2="${y(m.ntx)}" stroke="#e8463a" stroke-width="2" stroke-dasharray="3 2"/>`;
+        o.s += `<line x1="${x - bw / 2 - 5}" y1="${y(m.ntn)}" x2="${x + bw / 2 + 5}" y2="${y(m.ntn)}" stroke="#3d7be0" stroke-width="2" stroke-dasharray="3 2"/>`;
+      }
+      o.s += `<text x="${x}" y="${y(m.txAbs) - 6}" text-anchor="middle" font-size="10" fill="${mute}">${r0(m.txAbs)}</text>`;
+      o.s += `<text x="${x}" y="${y(m.tnAbs) + 13}" text-anchor="middle" font-size="10" fill="${mute}">${r0(m.tnAbs)}</text>`;
+      o.s += `<text x="${x + bw / 2 + 3}" y="${y(m.txm) + 4}" font-size="11" font-weight="800" fill="currentColor">${r0(m.txm)}</text>`;
+      o.s += `<text x="${x + bw / 2 + 3}" y="${y(m.tnm) + 4}" font-size="11" font-weight="700" fill="${mute}">${r0(m.tnm)}</text>`;
+    });
+    xl(o, mute);
+    svg.innerHTML = o.s;
+    $('histTHint').textContent = `Farbiger Balken: durchschnittlicher Tiefst- bis Höchstwert im Monat (Zahlen rechts daneben). Dünne Linie: tiefster und höchster Wert des Monats.${norm ? ' Gestrichelt: mittlere Höchst- (rot) und Tiefstwerte (blau) 1991–2020.' : ''} * = Monat noch nicht vollständig.`;
+  }
   // Temperatur: Abweichung vom Mittel (wärmer rot, kälter blau), sonst Monatsmittel
   {
-    const svg = $('histT'), W = padL + padR + step * n, H = 262, yTop = 30, yBot = 190;
+    const svg = $('histA'), W = padL + padR + step * n, H = 262, yTop = 30, yBot = 190;
     const {mute, line} = chartBase(svg, W, H);
     const o = {s: '', H};
     if(norm){
@@ -2046,12 +2084,12 @@ function drawHistMonths(sel, norm, nD){
         o.s += `<text x="${x}" y="${a >= 0 ? y(a) - 6 : y(a) + 15}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${signed(a)}</text>`;
         o.s += `<text x="${x}" y="${yBot + 22}" text-anchor="middle" font-size="11" fill="${mute}">${fmt1(m.t)}°</text>`;
       });
-      $('histTHint').textContent = 'Balken: Abweichung der Monatstemperatur vom Mittel 1991–2020 (rot wärmer, blau kälter). Darunter das Monatsmittel. * = Monat noch nicht vollständig, verglichen mit denselben Tagen.';
+      $('histAHint').textContent = 'Balken: Abweichung der Monatstemperatur vom Mittel 1991–2020 (rot wärmer, blau kälter). Darunter das Monatsmittel. * = Monat noch nicht vollständig, verglichen mit denselben Tagen.';
     }else{
       const lo = Math.floor(Math.min(...M.map(m => m.t ?? 0)) - 2), hi = Math.ceil(Math.max(...M.map(m => m.t ?? 0)) + 2);
       const y = v => yBot - (v - lo) / (hi - lo || 1) * (yBot - yTop);
       M.forEach((m, i) => { const x = padL + step * (i + .5); o.s += `<circle cx="${x}" cy="${y(m.t)}" r="6" fill="${tCol(m.t)}"/><text x="${x}" y="${y(m.t) - 10}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${fmt1(m.t)}°</text>`; });
-      $('histTHint').textContent = 'Monatsmittel der Temperatur. * = Monat noch nicht vollständig.';
+      $('histAHint').textContent = 'Monatsmittel der Temperatur. * = Monat noch nicht vollständig.';
     }
     xl(o, mute);
     svg.innerHTML = o.s;
@@ -2074,6 +2112,71 @@ function drawHistMonths(sel, norm, nD){
     $('histPHint').textContent = `Balken: Niederschlag im Monat (mm).${norm ? ' Querstrich: Mittel 1991–2020, darunter der Anteil davon in Prozent.' : ''}`;
   }
 }
+
+/* 12 Monate: jeder Tag als schmaler Balken (Tiefst bis Höchst), zum Wischen */
+function drawHistYearDays(sel, norm, nD){
+  const svg = $('histD'), n = sel.length, step = 9, padL = 30, padR = 32;
+  const W = padL + padR + step * n, H = 250, yTop = 16, yBot = 206;
+  const {mute, line} = chartBase(svg, W, H);
+  const vals = sel.flatMap(d => [d.tx, d.tn]).filter(v => v != null);
+  const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+  const y = v => yBot - (v - lo) / (hi - lo || 1) * (yBot - yTop), x = k => padL + step * (k + .5);
+  let o = '';
+  const g = (hi - lo) > 30 ? 10 : 5;
+  for(let v = Math.ceil(lo / g) * g; v <= hi; v += g){
+    o += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.6"' : 'stroke-dasharray="3 4"'}/>`;
+    o += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="${mute}">${v}°</text>`;
+    o += `<text x="${W - padR + 6}" y="${y(v) + 4}" font-size="10" fill="${mute}">${v}°</text>`;
+  }
+  sel.forEach((d, i) => {
+    const dt = dateOf(d.t);
+    if(dt.getDate() === 1){
+      o += `<line x1="${x(i) - step / 2}" y1="${yTop}" x2="${x(i) - step / 2}" y2="${yBot + 4}" stroke="${line}" stroke-width="1.5"/>`;
+      o += `<text x="${x(i) - step / 2 + 4}" y="${H - 22}" font-size="12" font-weight="700" fill="${mute}">${MON[dt.getMonth()]}</text>`;
+      if(dt.getMonth() === 0 || i < 3) o += `<text x="${x(i) - step / 2 + 4}" y="${H - 7}" font-size="10" fill="${mute}">${dt.getFullYear()}</text>`;
+    }
+    if(d.tx == null || d.tn == null) return;
+    o += `<rect x="${x(i) - 3}" y="${y(d.tx)}" width="6" height="${Math.max(2, y(d.tn) - y(d.tx))}" rx="3" fill="${tCol(tm(d))}"><title>${dateOf(d.t).getDate()}.${dateOf(d.t).getMonth() + 1}.: ${r0(d.tn)}° bis ${r0(d.tx)}°</title></rect>`;
+  });
+  if(norm){
+    const path = k => sel.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(nD(d, k)).toFixed(1)}`).join(' ');
+    o += `<path d="${path('tx')}" fill="none" stroke="#e8463a" stroke-width="1.6" stroke-dasharray="5 4" opacity=".8"/>`;
+    o += `<path d="${path('tn')}" fill="none" stroke="#3d7be0" stroke-width="1.6" stroke-dasharray="5 4" opacity=".8"/>`;
+  }
+  svg.innerHTML = o;
+  const wrap = svg.parentElement; wrap.scrollLeft = wrap.scrollWidth;   // neueste Tage zuerst sichtbar
+  $('histDHint').textContent = `Jeder Balken ist ein Tag: Tiefst- bis Höchstwert, Farbe nach Tagesmittel. Zum Zurückblättern nach rechts wischen.${norm ? ' Gestrichelt: mittlere Höchst- und Tiefstwerte 1991–2020.' : ''}`;
+}
+/* Tagesliste: 7/30 Tage als eine Tabelle, 12 Monate nach Monaten aufklappbar (neueste zuerst) */
+function renderDayList(sel, nD){
+  const cell = (v, cls = '') => `<td${cls ? ` class="${cls}"` : ''}>${v}</td>`;
+  const row = d => {
+    const a = nD(d, 'tx') != null && tm(d) != null ? tm(d) - (nD(d, 'tx') + nD(d, 'tn')) / 2 : null;
+    const dt = dateOf(d.t);
+    return `<tr><th>${WD[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.</th>`
+      + cell(r0(d.tn) + '°', (d.tn ?? 9) < 0 ? 'frost' : '')
+      + cell(r0(d.tx) + '°', (d.tx ?? 0) >= 30 ? 'hot' : (d.tx ?? 0) >= 25 ? 'warm' : '')
+      + cell(a == null ? '' : signed(a), a == null ? '' : a > 2 ? 'hot' : a < -2 ? 'frost' : 'mute')
+      + cell((d.p ?? 0) >= 0.1 ? fmt1(d.p) : '–', (d.p ?? 0) >= 10 ? 'wet' : '')
+      + cell(d.s != null ? fmt1(d.s / 3600) : '–')
+      + cell(r0(d.g), (d.g ?? 0) >= 65 ? 'hot' : '') + '</tr>';
+  };
+  const head = '<thead><tr><th>Tag</th><th>Tief</th><th>Hoch</th><th>Abw.</th><th>mm</th><th>Sonne h</th><th>Böe</th></tr></thead>';
+  const table = days => `<div class="scroll"><table class="hist-table">${head}<tbody>${[...days].reverse().map(row).join('')}</tbody></table></div>`;
+  let html;
+  if(histP !== '12') html = table(sel);
+  else{
+    const M = [];
+    sel.forEach(d => { const k = d.t.slice(0, 7); let m = M.at(-1); if(!m || m.k !== k){ m = {k, days: []}; M.push(m); } m.days.push(d); });
+    const open = store.get('wx.histOpen', M.at(-1)?.k);
+    html = M.reverse().map(m => {
+      const [y, mo] = m.k.split('-').map(Number);
+      return `<details class="hist-month" data-m="${m.k}" ${m.k === open ? 'open' : ''}><summary><b>${MON[mo - 1]} ${y}</b><span>Ø ${fmt1(avg(m.days.map(tm)))}° · ${r0(sum(m.days.map(d => d.p)))} mm · ${r0(sum(m.days.map(d => d.s)) / 3600)} h Sonne</span></summary>${table(m.days)}</details>`;
+    }).join('');
+  }
+  $('histDays').innerHTML = html + '<p class="hint">Abw. = Abweichung des Tagesmittels vom Mittel 1991–2020. Blau: Frost bzw. deutlich kälter, Rot: ab 30° bzw. deutlich wärmer.</p>';
+}
+$('histDays').addEventListener('toggle', e => { const d = e.target.closest?.('[data-m]'); if(d && d.open) store.set('wx.histOpen', d.dataset.m); }, true);
 
 function showView(v){
   view = v === 'hist' ? 'hist' : 'fc';
