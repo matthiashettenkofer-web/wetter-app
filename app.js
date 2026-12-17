@@ -476,10 +476,11 @@ async function loadNow(force = false){
   const key = `wx.cache.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
   const cached = store.get(key, null);
   const models = activeModels();
-  const sig = 'd' + DAYS + ':' + models.map(m => m.id).join(',');
+  const sig = 'd' + DAYS + ':' + HOURLY.split(',').length + '/' + DAILY.split(',').length + ':' + models.map(m => m.id).join(',');
   if(cached && cached.sig === sig){
-    render(cached);
-    if(!force && Date.now() - cached.at < STALE_MIN * 60e3) return;
+    let ok = !!(cached.H && cached.D) && HOURLY.split(',').every(v => cached.H[v]) && DAILY.split(',').every(v => cached.D[v]);
+    try{ render(cached); }catch(e){ console.error(e); ok = false; store.set(key, null); }
+    if(ok && !force && Date.now() - cached.at < STALE_MIN * 60e3) return;   // unvollständig → immer neu abrufen
   }
   $('refreshBtn').classList.add('spin');
   loadInfo = {at: Date.now(), ok: null, msg: 'läuft'};
@@ -556,7 +557,7 @@ const rainP = (d, i, s) => useEns(d) && d.ens.prob[i] != null ? d.ens.prob[i]
 function hourStats(d, i){
   const lead = i - (d._i0 ?? 0);
   const W = d.models.map(id => weight(id, lead));
-  const col = v => d.H[v].map(a => a[i]);
+  const col = v => d.H[v] ? d.H[v].map(a => a[i]) : d.models.map(() => null);   // ältere Zwischenspeicher haben nicht jede Größe
   const T = col('temperature_2m');
   const present = T.map(v => v != null);
   // nur Modelle, die für diese Stunde überhaupt Daten liefern
@@ -589,7 +590,7 @@ function hourStats(d, i){
 function dayStats(d, j){
   const lead = (j - (d._t0 ?? 0)) * 24 + 12;
   const W = d.models.map(id => weight(id, lead));
-  const col = v => d.D[v].map(a => a[j]);
+  const col = v => d.D[v] ? d.D[v].map(a => a[j]) : d.models.map(() => null);
   const mx = col('temperature_2m_max'), mn = col('temperature_2m_min'), P = col('precipitation_sum');
   const vmx = vals(mx), vmn = vals(mn), p = vals(P);
   return {
@@ -3229,7 +3230,7 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 33;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 34;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
