@@ -3119,11 +3119,17 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
+const APP_VER = 26;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+$('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`;
+
 /* ================= Start ================= */
 $('showModels').checked = store.get('wx.showModels', false);
 load();
 if('serviceWorker' in navigator && location.protocol === 'https:'){
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  // neue Version übernommen → einmal neu laden, damit die neuen Dateien sofort gelten
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hadSW && !reloaded){ reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
 }
 }
 

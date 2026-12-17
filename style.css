@@ -598,3 +598,4 @@ html.app-mode .hero{padding-top:calc(max(env(safe-area-inset-top,0px),20px) + 12
 html.ios-app{--sat:max(env(safe-area-inset-top,0px),62px)}
 html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .mini-bar{padding-top:calc(var(--sat) + 8px)}
+.app-ver{margin:4px 0 0;font-size:12px;color:var(--mute);text-align:center}
