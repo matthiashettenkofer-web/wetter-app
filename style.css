@@ -608,3 +608,10 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .tile-l i{width:7px;height:7px}
 .tile b{font-size:14.5px;line-height:1.25}
 .tile small{font-size:11.5px;-webkit-line-clamp:1}
+
+/* ---------- Tagesansicht „Regen & Sonne“ ---------- */
+.rs-h{margin:6px 0 2px;font-size:14px;font-weight:800}
+.rs-h small{font-weight:600;color:var(--mute);font-size:12px;margin-left:4px}
+.rs-h:not(:first-child){margin-top:14px}
+.rs-chart{display:block}
+#dayViews button{padding:4px 11px}
