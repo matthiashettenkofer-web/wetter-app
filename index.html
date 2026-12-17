@@ -71,9 +71,14 @@
   </section>
 
   <section class="card" aria-labelledby="h10">
-    <div class="card-head"><h2 id="h10">Nächste Tage</h2></div>
+    <div class="card-head"><h2 id="h10">Nächste Tage</h2>
+      <div class="seg" id="dayViews" role="tablist" aria-label="Tagesansicht">
+        <button role="tab" data-dview="list">Liste</button><button role="tab" data-dview="strip">Verlauf</button>
+      </div>
+    </div>
     <ol id="days" class="days"></ol>
-    <p class="hint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen.</p>
+    <div id="daysStrip" hidden></div>
+    <p class="hint" id="dayHint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen.</p>
   </section>
 
   <section class="card" aria-labelledby="hcmp">

@@ -192,3 +192,22 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
 .range .spread{background:currentColor;opacity:.12}
 .nowdot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 0 0 2px var(--card)}
 @media (max-width:420px){.day>button{grid-template-columns:3.1em 5.4em 2.2em minmax(0,1fr) 2.2em;gap:8px}.dicon svg{width:34px;height:34px}}
+
+/* ---------- Tagesansicht umschalten ---------- */
+.seg{display:flex;border:1.5px solid var(--rain);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:none;color:var(--rain);font-weight:700;font-size:14px;min-height:36px;padding:6px 14px}
+.seg button.on{background:var(--rain);color:#fff}
+/* ---------- Tagesansicht „Verlauf“ ---------- */
+.strip{margin:0 -16px;padding:0 16px 4px;scrollbar-width:thin}
+.scols{display:flex}
+.scol{flex:none;display:grid;justify-items:center;gap:2px;border:0;background:none;padding:6px 2px 8px;border-radius:12px}
+.scol.on{background:color-mix(in srgb,var(--rain) 12%,transparent)}
+.sname{font-weight:800;font-size:15px}
+.sicons{display:flex;gap:0}
+.sicons svg{width:40px;height:40px;display:block}
+.stemp{font-weight:800;font-size:17px;white-space:nowrap}
+.stemp i{font-style:normal;color:var(--mute);font-weight:500}
+.sprob{display:flex;align-items:center;gap:4px;color:var(--rain);font-weight:700;font-size:14px}
+.sprob .drop{width:10px;height:14px}
+.smm{color:var(--rain);font-weight:700;font-size:13px;min-height:18px}
+.schart{display:block;margin-top:2px}

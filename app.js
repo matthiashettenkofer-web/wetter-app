@@ -38,6 +38,7 @@ let sel = store.get('wx.sel', null);   // null = alle Modelle, sonst Liste der a
 let modelOn = {...Object.fromEntries(MODELS.map(m => [m.id, m.on])), ...store.get('wx.models', {})};
 let weighted = store.get('wx.weighted', true);
 let data = null;
+let dayView = store.get('wx.dayView', 'list');   // 'list' oder 'strip'
 let alerts = null;   // {key, at, list, loc, error}
 
 const $ = id => document.getElementById(id);
@@ -593,7 +594,7 @@ function render(raw){
   drawHours(d, i0);
   drawRain(d, i0);
   drawWind(d, i0);
-  renderDays(d, todayStr, nowS.t);
+  if(dayView === 'strip') renderStrip(d, todayStr); else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
 }
 
@@ -926,6 +927,76 @@ function renderDays(d, todayStr, nowT){
     </li>`;
   }).join('');
 }
+/* ----- Tagesansicht „Verlauf“: Tagesspalten mit durchgehender Kurve ----- */
+function renderStrip(d, todayStr){
+  const start = Math.max(0, d.days.indexOf(todayStr));
+  const list = [];
+  for(let j = start; j < d.days.length; j++){ const s = dayStats(d, j); if(s.n) list.push({date: d.days[j], j, s}); }
+  if(!list.length){ $('daysStrip').innerHTML = ''; return; }
+  const colW = 108, perH = colW / 24;
+  const iA = d.times.findIndex(t => t.startsWith(list[0].date));
+  const iB = d.times.length - 1 - [...d.times].reverse().findIndex(t => t.startsWith(list[list.length - 1].date));
+  const HS = [];
+  for(let i = iA; i <= iB; i++) HS.push(hourStats(d, i));
+  const hsAt = i => HS[i - iA];
+  const codesIn = (from, to) => { const c = []; for(let i = Math.max(from, iA); i <= Math.min(to, iB); i++){ const v = hsAt(i)?.code; if(v != null) c.push(v); } return c; };
+  const open = store.get('wx.openDay', null);
+  const cols = list.map(({date, j, s}) => {
+    const i0d = d.times.findIndex(t => t.startsWith(date));
+    const dayC = modeCode(codesIn(i0d + 6, i0d + 17)) ?? s.code;
+    const nightC = modeCode(codesIn(i0d + 18, i0d + 29));
+    const dp = useEns(d) ? d.ens.dprob[j] : null;
+    const share = dp != null ? dp : (s.pN ? s.wetN / s.pN : 0);
+    const name = date === todayStr ? 'Heute' : `${WD[dateOf(date).getDay()]} ${dateOf(date).getDate()}.`;
+    return `<button class="scol${open === date ? ' on' : ''}" data-day="${date}" aria-expanded="${open === date}" style="width:${colW}px">
+      <span class="sname">${name}</span>
+      <span class="sicons"><span>${iconSVG(dayC, true)}</span><span>${nightC != null ? iconSVG(nightC, false) : ''}</span></span>
+      <span class="stemp">${r0(s.max)}° <i>|</i> ${r0(s.min)}°</span>
+      <span class="sprob">${DROP}${Math.round(share * 100)} %</span>
+      <span class="smm">${s.p != null && s.p >= 0.1 ? fmt1(s.p) + ' mm' : ''}</span>
+    </button>`;
+  }).join('');
+  // Kurve über alle Tage
+  const W = colW * list.length, H = 150, yTop = 14, yBot = 104, yPb = 146, yPt = 112;
+  const ts = HS.map(h => h.t).filter(v => v != null);
+  let lo = Math.min(...ts), hi = Math.max(...ts);
+  if(!isFinite(lo)){ lo = 0; hi = 10; }
+  if(hi - lo < 6){ const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; }
+  const x = i => (i - iA + .5) * perH;
+  const yT = v => yBot - (v - lo) / (hi - lo) * (yBot - yTop);
+  const css = getComputedStyle(document.documentElement);
+  const line = css.getPropertyValue('--line').trim() || '#ddd';
+  let o = '';
+  HS.forEach((h, k) => { if(!h.day) o += `<rect x="${k * perH}" y="0" width="${perH + .3}" height="${H}" fill="var(--night)"/>`; });
+  [.25, .5, .75].forEach(f => o += `<line x1="0" y1="${yTop + (yBot - yTop) * f}" x2="${W}" y2="${yTop + (yBot - yTop) * f}" stroke="${line}" stroke-dasharray="4 5"/>`);
+  for(let c = 1; c < list.length; c++) o += `<line x1="${c * colW}" y1="0" x2="${c * colW}" y2="${H}" stroke="${line}"/>`;
+  // Regenwahrscheinlichkeit als Fläche unten
+  const pr = HS.map((h, k) => [x(iA + k), yPb - (rainP(d, iA + k, h) ?? 0) * (yPb - yPt)]);
+  o += `<path d="M${pr[0][0]},${yPb} L${pr.map(q => q.join(',')).join(' L')} L${pr[pr.length - 1][0]},${yPb}Z" fill="var(--rain)" opacity=".22"/>`;
+  o += `<path d="M${pr.map(q => q.join(',')).join(' L')}" fill="none" stroke="var(--rain)" stroke-width="1.5" opacity=".8"/>`;
+  // Temperatur
+  let path = '', pen = false;
+  HS.forEach((h, k) => { if(h.t != null){ path += (pen ? ' L' : ' M') + `${x(iA + k).toFixed(1)},${yT(h.t).toFixed(1)}`; pen = true; } else pen = false; });
+  o += `<path d="${path}" fill="none" stroke="var(--temp)" stroke-width="2.4" stroke-linejoin="round"/>`;
+  // Tageshöchst- und Tiefstwert als Kreis
+  list.forEach(({date}) => {
+    const idx = []; d.times.forEach((t, i) => { if(t.startsWith(date) && i >= iA && i <= iB && hsAt(i).t != null) idx.push(i); });
+    if(!idx.length) return;
+    const iMax = idx.reduce((a, b) => hsAt(b).t > hsAt(a).t ? b : a), iMin = idx.reduce((a, b) => hsAt(b).t < hsAt(a).t ? b : a);
+    [iMax, iMin].forEach(i => o += `<circle cx="${x(i)}" cy="${yT(hsAt(i).t)}" r="4" fill="var(--card)" stroke="var(--temp)" stroke-width="2"/>`);
+  });
+  // Jetzt
+  const iNow = d._i0;
+  if(iNow >= iA && iNow <= iB) o += `<line x1="${x(iNow)}" y1="0" x2="${x(iNow)}" y2="${H}" stroke="currentColor" stroke-width="1.5" opacity=".5"/>`;
+  const el = $('daysStrip');
+  const prev = el.querySelector('.strip')?.scrollLeft || 0;
+  const openItem = list.find(x => x.date === open);
+  el.innerHTML = `<div class="strip scroll"><div class="scols" style="width:${W}px">${cols}</div>
+    <svg class="schart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturverlauf und Regenwahrscheinlichkeit der nächsten Tage">${o}</svg></div>
+    ${openItem ? dayDetail(d, openItem.j, openItem.s) : ''}`;
+  el.querySelector('.strip').scrollLeft = prev;
+}
+
 function dayDetail(d, j, s){
   const rows = d.models.map((id, mi) => {
     const m = MODELS.find(z => z.id === id);
@@ -1091,6 +1162,24 @@ $('modelList').addEventListener('change', e => {
 });
 $('weighted').addEventListener('change', e => { weighted = e.target.checked; store.set('wx.weighted', weighted); });
 $('setDlg').addEventListener('close', () => load());
+function showDayView(v){
+  dayView = v === 'strip' ? 'strip' : 'list';
+  store.set('wx.dayView', dayView);
+  document.querySelectorAll('[data-dview]').forEach(b => { const on = b.dataset.dview === dayView; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $('days').toggleAttribute('hidden', dayView !== 'list');
+  $('daysStrip').toggleAttribute('hidden', dayView !== 'strip');
+  $('dayHint').textContent = dayView === 'strip'
+    ? 'Je Tag: Symbol für Tag und Nacht, Höchst | Tiefst, Regenwahrscheinlichkeit, Menge. Kurve = Temperatur, blaue Fläche = Regenwahrscheinlichkeit, graue Streifen = Nacht. Tippe auf einen Tag für die einzelnen Modelle.'
+    : 'Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen.';
+  if(data) render(data);
+}
+$('dayViews').addEventListener('click', e => { const b = e.target.closest('[data-dview]'); if(b) showDayView(b.dataset.dview); });
+$('daysStrip').addEventListener('click', e => {
+  const b = e.target.closest('[data-day]'); if(!b || !data) return;
+  store.set('wx.openDay', store.get('wx.openDay', null) === b.dataset.day ? null : b.dataset.day);
+  render(data);
+});
+showDayView(dayView);
 $('days').addEventListener('click', e => {
   const b = e.target.closest('[data-day]'); if(!b || !data) return;
   const day = b.dataset.day;
