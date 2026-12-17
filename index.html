@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="Wetter">
 <link rel="manifest" href="manifest.webmanifest">
 <script>/* Als App vom Home-Bildschirm gestartet? Dann Bedienleiste unten (siehe style.css) */
-if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /[?&]app\b/.test(location.search)) document.documentElement.classList.add('app-mode');</script>
+if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /[?&]app\b/.test(location.search)) document.documentElement.classList.add('app-mode');
+if(navigator.standalone === true) document.documentElement.classList.add('ios-app');</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">

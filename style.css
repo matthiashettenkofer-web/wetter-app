@@ -591,3 +591,10 @@ html.app-mode .hero{padding-top:calc(max(env(safe-area-inset-top,0px),20px) + 12
 .mb-t{font-size:20px;font-weight:800}
 .mb-c{font-size:14px;font-weight:600;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mb-l{margin-left:auto;font-size:14px;font-weight:700;opacity:.9;white-space:nowrap}
+
+/* ---------- iPhone-App: Kopfzeile unter Statusleiste und Dynamic Island ----------
+   iOS legt über den oberen Rand einen Unschärfe-Schleier; der reicht oft weiter als env(safe-area-inset-top). */
+:root{--sat:env(safe-area-inset-top,0px)}
+html.ios-app{--sat:max(env(safe-area-inset-top,0px),62px)}
+html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
+.mini-bar{padding-top:calc(var(--sat) + 8px)}
