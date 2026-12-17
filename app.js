@@ -669,7 +669,7 @@ function render(raw){
   drawRain(d, i0);
   drawWind(d, i0);
   drawUV(d, i0);
-  if(dayView === 'strip'){ renderStrip(d, todayStr); renderRS(d, todayStr); } else renderDays(d, todayStr, nowS.t);
+  if(dayView === 'strip'){ renderStrip(d, todayStr); renderRS(d, todayStr); window.syncDays?.(); } else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
   mapSetLoc(loc);
   loadPollen();
@@ -1169,14 +1169,32 @@ function renderRS(d, todayStr){
       return {t: tWhen(d.times[t0 + k]), rows: [['Sonne', s.sun != null ? Math.round(s.sun / 60) + ' min' : '–', SUN], ['Bewölkung', s.cloud != null ? Math.round(s.cloud) + ' %' : '–']]}; });
   }
 }
-// beide Grafiken wischen gemeinsam
+// alle Verlaufsgrafiken wischen gemeinsam.
+// Nur die Grafik, die gerade angefasst wird, gibt die Position vor; die anderen folgen nur.
+// (Früher lösten auch die mitgezogenen Grafiken Rückmeldungen aus – auf dem iPhone kamen die verspätet an
+//  und zogen die gewischte Grafik zurück: Ruckeln.)
 {
-  let lock = false;
-  const ws = () => [...document.querySelectorAll('#daysStrip .strip, #daysRS .rs-wrap')];
-  document.querySelector('[data-sec="days"]').addEventListener('scroll', e => {
-    if(lock || !(e.target.classList?.contains('rs-wrap') || e.target.classList?.contains('strip'))) return;
-    lock = true; ws().forEach(w => { if(w !== e.target) w.scrollLeft = e.target.scrollLeft; }); requestAnimationFrame(() => { lock = false; });
-  }, true);
+  const sec = document.querySelector('[data-sec="days"]');
+  const SEL = '#daysStrip .strip, #daysRS .rs-wrap';
+  const ws = () => [...document.querySelectorAll(SEL)];
+  let driver = null;
+  const expect = new WeakMap();   // Werte, die wir selbst gesetzt haben
+  const grab = e => { const w = e.target.closest?.(SEL); if(w) driver = w; };
+  sec.addEventListener('touchstart', grab, {capture: true, passive: true});
+  sec.addEventListener('pointerdown', grab, {capture: true, passive: true});
+  sec.addEventListener('wheel', grab, {capture: true, passive: true});
+  sec.addEventListener('scroll', e => {
+    const t = e.target; if(!t.matches?.(SEL)) return;
+    if(t !== driver){
+      const x = expect.get(t);
+      if(x != null && Math.abs(t.scrollLeft - x) <= 1) return;   // Echo unserer eigenen Änderung
+      driver = t;                                                 // ohne Berührung verschoben (Maus, Tastatur)
+    }
+    const sl = t.scrollLeft;
+    for(const w of ws()) if(w !== t && Math.abs(w.scrollLeft - sl) > .5){ w.scrollLeft = sl; expect.set(w, w.scrollLeft); }
+  }, {capture: true, passive: true});
+  window.syncDays = () => { const s = document.querySelector('#daysStrip .strip'); if(!s) return;
+    for(const w of ws()) if(w !== s){ w.scrollLeft = s.scrollLeft; expect.set(w, w.scrollLeft); } };
 }
 
 /* ----- Tagesansicht „Verlauf“: Tagesspalten mit durchgehender Kurve ----- */
@@ -3230,7 +3248,7 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 34;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 35;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
