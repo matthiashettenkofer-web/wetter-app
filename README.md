@@ -23,6 +23,7 @@ und deren Mittelwert samt Streuung.
 - Vom Home-Bildschirm gestartet (App-Modus): Bedienleiste unten für Ort, Aktualisieren, Erklärungen und Einstellungen
 - Karten vom DWD-GeoServer: Niederschlagsradar mit 2-Stunden-Radarvorhersage (animiert), Satellitenbild (Wolken), Warnkarte, Blitze; Grundkarte TopPlusOpen des BKG, Kartenbibliothek Leaflet (von unpkg.com geladen, mit Integritätsprüfung)
 - Bereich „Wetterdienste erklärt“: Begriffe, alle Quellen im Detail, Rangliste, Warnstufen, kommerzielle Dienste
+- Grafiken antippen: senkrechte Linie mit allen Werten dieses Zeitpunkts (am Computer folgt sie der Maus)
 - Modelle einzeln oder kombiniert anzeigen (Leiste unter der Überschrift)
 - Daten: [Open-Meteo](https://open-meteo.com/) (kostenlos für nicht-kommerzielle Nutzung, CC BY 4.0), kein API-Schlüssel nötig
 - Reine statische Dateien: auf jedem HTTPS-Webspace lauffähig (z. B. GitHub Pages)

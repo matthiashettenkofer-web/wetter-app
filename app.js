@@ -793,6 +793,9 @@ function drawHours(d, i0){
     if(s.pr != null && s.pr >= .1) o += `<text x="${x(k)}" y="${yPr}" text-anchor="middle" font-size="11" font-weight="${s.pr >= .5 ? 800 : 600}" fill="${s.pr >= .5 ? 'var(--rain)' : mute}">${Math.round(s.pr * 100)} %</text>`;
   });
   svg.innerHTML = o;
+  setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k];
+    return {t: tWhen(d.times[i0 + k]), rows: [['Temperatur', r0(s.t) + '°', tCol(s.t)], ['Modelle', s.tmin != null ? `${r0(s.tmin)}° bis ${r0(s.tmax)}°` : '–'], ['Gefühlt', r0(s.feel) + '°'], ['Wetter', cond(s.code).t],
+      ['Regen', `${s.pr != null ? Math.round(s.pr * 100) + ' %' : '–'}${(s.p ?? 0) >= .05 ? ' · ' + fmt1(s.p) + ' mm' : ''}`, 'var(--rain)'], ['Wind / Böen', s.wind != null ? `${r0(s.wind)} / ${r0(s.gust)} km/h` : '–']]}; });
 }
 
 /* ----- Niederschlags-Diagramm ----- */
@@ -850,6 +853,9 @@ function drawRain(d, i0){
   });
   S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
   svg.innerHTML = o;
+  setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k], mp = d.mos?.prob?.[i0 + k];
+    return {t: tWhen(d.times[i0 + k]), rows: [['Regenrisiko', s.pr != null ? Math.round(s.pr * 100) + ' %' : '–', 'var(--rain)'], d.mos && d.models.includes('dwd_mosmix') && mp != null ? ['DWD MOSMIX', Math.round(mp * 100) + ' %', '#0f9d58'] : null,
+      ['Menge', (s.p ?? 0) >= .05 ? fmt1(s.p) + ' mm' : '–'], ['Max. Modell', (s.pmax ?? 0) >= .05 ? fmt1(s.pmax) + ' mm' : '–'], (s.snow ?? 0) > .05 ? ['Schnee', fmt1(s.snow) + ' cm', 'var(--snow)'] : null]}; });
 
   // Kennzahlen: nächste 24 Stunden
   const n24 = Math.min(24, N);
@@ -940,6 +946,7 @@ function drawWind(d, i0){
   }});
   S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
   svg.innerHTML = o;
+  setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k]; return {t: tWhen(d.times[i0 + k]), rows: [['Mittelwind', s.wind != null ? r0(s.wind) + ' km/h' : '–'], ['Böen', s.gust != null ? r0(s.gust) + ' km/h' : '–', '#e5342b'], ['Richtung', s.dir != null ? compass(s.dir) : '–']]}; });
 
   // Kennzahlen
   let bg = 0, bw = 0;
@@ -1000,6 +1007,7 @@ function drawUV(d, i0){
   });
   V.forEach((_, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
   svg.innerHTML = o;
+  setProbe(svg, V.map((_, k) => x(k)), k => { const v = V[k], c = v == null ? null : uvCat(v); return {t: tWhen(d.times[i0 + k]), rows: [['UV-Index', c ? `${fmt1(v)} (${c.t})` : '–', c?.c]]}; });
 
   // Kennzahlen: heute und morgen
   const today = d.times[i0].slice(0, 10);
@@ -1143,6 +1151,8 @@ function renderStrip(d, todayStr){
     <svg class="schart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturverlauf und Regenwahrscheinlichkeit der nächsten Tage">${o}</svg></div></div>
     ${openItem ? dayDetail(d, openItem.j, openItem.s) : ''}`;
   el.querySelector('.strip').scrollLeft = prev;
+  setProbe(el.querySelector('.schart'), HS.map((_, k) => x(iA + k)), k => { const h = HS[k], t = d.times[iA + k], pr = rainP(d, iA + k, h);
+    return {t: tWhen(t), rows: [['Temperatur', h.t != null ? r0(h.t) + '°' : '–', 'var(--temp)'], ['Wetter', h.code != null ? cond(h.code).t : '–'], ['Regen', `${pr != null ? Math.round(pr * 100) + ' %' : '–'}${(h.p ?? 0) >= .05 ? ' · ' + fmt1(h.p) + ' mm' : ''}`, 'var(--rain)']]}; });
 }
 
 function dayDetail(d, j, s){
@@ -2060,6 +2070,7 @@ function drawHistDays(sel, norm, nD){
       if(n <= 7 || dt.getDate() === 1 || i === 0) o += `<text x="${x(i)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="${mute}">${n <= 7 ? dt.getDate() + '.' + (dt.getMonth() + 1) + '.' : MON[dt.getMonth()]}</text>`;
     });
     svg.innerHTML = o;
+    setProbe(svg, sel.map((_, i) => x(i)), i => histDayInfo(sel[i], nD));
     $('histTHint').textContent = `Balken: Tiefst- bis Höchstwert jedes Tages.${norm ? ' Gestrichelt: mittlere Höchst- (rot) und Tiefstwerte (blau) 1991–2020 für diese Tage.' : ''}`;
   }
   // Niederschlag: Tagesmengen und Summe im Vergleich zum Mittel
@@ -2084,6 +2095,7 @@ function drawHistDays(sel, norm, nD){
     o += `<text x="${W - padR}" y="${yc(c) - 6}" text-anchor="end" font-size="11" font-weight="800" fill="var(--rain)">Σ ${r0(c)} mm</text>`;
     sel.forEach((d, i) => { const dt = dateOf(d.t); if(n <= 7 || i % 3 === 0 || i === n - 1) o += `<text x="${x(i)}" y="${H - 22}" text-anchor="middle" font-size="11" font-weight="700" fill="${mute}">${n <= 7 ? WD[dt.getDay()] : dt.getDate() + '.'}</text>`; });
     svg.innerHTML = o;
+    setProbe(svg, sel.map((_, i) => x(i)), i => histDayInfo(sel[i], nD));
     $('histPHint').textContent = `Balken: Tagesmenge (grau-blau = überwiegend Schnee). Linie: aufsummierte Menge${norm ? `, gestrichelt die mittlere Summe 1991–2020 (${r0(cn)} mm)` : ''}.`;
   }
 }
@@ -2143,6 +2155,7 @@ function drawHistMonths(sel, norm, nD){
     });
     xl(o, mute);
     svg.innerHTML = o.s;
+    setProbe(svg, M.map((_, i) => padL + step * (i + .5)), i => histMonthInfo(M[i]));
     $('histTHint').textContent = `Farbiger Balken: durchschnittlicher Tiefst- bis Höchstwert im Monat (Zahlen rechts daneben). Dünne Linie: tiefster und höchster Wert des Monats.${norm ? ' Gestrichelt: mittlere Höchst- (rot) und Tiefstwerte (blau) 1991–2020.' : ''} * = Monat noch nicht vollständig.`;
   }
   // Temperatur: Abweichung vom Mittel (wärmer rot, kälter blau), sonst Monatsmittel
@@ -2171,6 +2184,7 @@ function drawHistMonths(sel, norm, nD){
     }
     xl(o, mute);
     svg.innerHTML = o.s;
+    setProbe(svg, M.map((_, i) => padL + step * (i + .5)), i => histMonthInfo(M[i]));
   }
   // Niederschlag: Monatssumme, Strich = Mittel
   {
@@ -2187,6 +2201,7 @@ function drawHistMonths(sel, norm, nD){
     });
     xl(o, mute);
     svg.innerHTML = o.s;
+    setProbe(svg, M.map((_, i) => padL + step * (i + .5)), i => histMonthInfo(M[i]));
     $('histPHint').textContent = `Balken: Niederschlag im Monat (mm).${norm ? ' Querstrich: Mittel 1991–2020, darunter der Anteil davon in Prozent.' : ''}`;
   }
 }
@@ -2221,6 +2236,7 @@ function drawHistYearDays(sel, norm, nD){
     o += `<path d="${path('tn')}" fill="none" stroke="#3d7be0" stroke-width="1.6" stroke-dasharray="5 4" opacity=".8"/>`;
   }
   svg.innerHTML = o;
+  setProbe(svg, sel.map((_, i) => x(i)), i => histDayInfo(sel[i], nD));
   const wrap = svg.parentElement; wrap.scrollLeft = wrap.scrollWidth;   // neueste Tage zuerst sichtbar
   $('histDHint').textContent = `Jeder Balken ist ein Tag: Tiefst- bis Höchstwert, Farbe nach Tagesmittel. Zum Zurückblättern nach rechts wischen, die Skala bleibt stehen.${norm ? ' Gestrichelt: mittlere Höchst- und Tiefstwerte 1991–2020.' : ''}`;
 }
@@ -2887,6 +2903,80 @@ $('shareBtn').addEventListener('click', async () => {
     $('shareBtn').textContent = 'Kopiert ✓'; setTimeout(() => { $('shareBtn').textContent = 'Teilen'; }, 2000);
   }catch{}
 });
+
+const tWhen = t => `${WD[dateOf(t).getDay()]} ${dayShort(t)} ${hh(t)}:00 Uhr`;
+const histDayInfo = (d, nD) => ({t: `${WD[dateOf(d.t).getDay()]} ${dayShort(d.t)}${dateOf(d.t).getFullYear() !== new Date().getFullYear() ? dateOf(d.t).getFullYear() : ''}`, rows: [
+  ['Höchstwert', d.tx != null ? fmt1(d.tx) + '°' : '–', '#e8463a'], ['Tiefstwert', d.tn != null ? fmt1(d.tn) + '°' : '–', '#3d7be0'],
+  nD(d, 'tx') != null ? ['Klimamittel', `${r0(nD(d, 'tn'))}° / ${r0(nD(d, 'tx'))}°`] : null,
+  ['Regen', (d.p ?? 0) >= .05 ? fmt1(d.p) + ' mm' : 'trocken', 'var(--rain)'], (d.sn ?? 0) > 0 ? ['Schnee', fmt1(d.sn) + ' cm', 'var(--snow)'] : null,
+  d.s != null ? ['Sonne', fmt1(d.s / 3600) + ' Std.', '#ffc22e'] : null, d.g != null ? ['Böen bis', r0(d.g) + ' km/h'] : null]});
+const histMonthInfo = m => ({t: `${m.lbl} ${m.y}${m.full ? '' : ' (bisher)'}`, rows: [
+  ['Ø Höchstwert', fmt1(m.txm) + '°', '#e8463a'], ['Ø Tiefstwert', fmt1(m.tnm) + '°', '#3d7be0'], ['Extreme', `${r0(m.tnAbs)}° / ${r0(m.txAbs)}°`],
+  m.ntx != null ? ['Klimamittel', `${r0(m.ntn)}° / ${r0(m.ntx)}°`] : null, m.tn != null ? ['Abweichung', signed(m.t - m.tn)] : null,
+  ['Regen', `${r0(m.p)} mm${m.pn ? ` (${Math.round(m.p / m.pn * 100)} %)` : ''}`, 'var(--rain)']]});
+
+/* ================= Antippen: senkrechte Linie mit den Werten dieses Zeitpunkts ================= */
+function setProbe(svg, xs, info){ if(!svg) return; hideProbe(svg); svg._probe = {xs, info}; svg.classList.add('probe-able'); }
+const probeHost = svg => svg.closest('.pin-host') || svg.closest('#daysStrip') || svg.parentElement;
+function hideProbe(svg){
+  svg.querySelector('.probe-g')?.remove(); svg._probeK = null;
+  const box = probeHost(svg)?.querySelector(':scope > .probe-box'); if(box && box._svg === svg) box.remove();
+}
+function showProbe(svg, k){
+  const P = svg._probe; if(!P) return;
+  svg.querySelector('.probe-g')?.remove();
+  const vb = svg.viewBox.baseVal, x = P.xs[k];
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'probe-g');
+  g.innerHTML = `<line x1="${x}" y1="${vb.y}" x2="${x}" y2="${vb.y + vb.height}" stroke="currentColor" stroke-width="1.6" opacity=".6"/>`;
+  svg.append(g); svg._probeK = k;
+  const host = probeHost(svg); if(getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  let box = host.querySelector(':scope > .probe-box');
+  if(!box){ box = document.createElement('div'); box.className = 'probe-box'; host.append(box); }
+  const inf = P.info(k);
+  box.innerHTML = `<b>${esc(inf.t)}</b>` + inf.rows.filter(r => r && r[1] != null && r[1] !== '').map(r => `<span>${r[2] ? `<i style="background:${r[2]}"></i>` : ''}${esc(r[0])}<em>${esc(String(r[1]))}</em></span>`).join('');
+  box._svg = svg;
+  placeProbe(svg);
+}
+function placeProbe(svg){
+  const host = probeHost(svg), box = host.querySelector(':scope > .probe-box');
+  if(!box || box._svg !== svg || svg._probeK == null) return;
+  const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect(), hr = host.getBoundingClientRect();
+  const sx = r.left + (svg._probe.xs[svg._probeK] - vb.x) * r.width / vb.width - hr.left;
+  // Seite mit genug Platz wählen; reicht keine, die größere nehmen und das Kästchen schmaler machen
+  const M = 10, gap = 10, roomR = hr.width - sx - gap - M, roomL = sx - gap - M;
+  box.style.maxWidth = '';
+  let bw = box.offsetWidth, right = bw <= roomR || (bw > roomL && roomR >= roomL);
+  if(bw > (right ? roomR : roomL)){ box.style.maxWidth = Math.max(120, right ? roomR : roomL) + 'px'; bw = box.offsetWidth; }
+  let left = right ? sx + gap : sx - gap - bw;
+  left = Math.max(M, Math.min(left, hr.width - M - bw));
+  box.style.left = left + 'px'; box.style.top = (r.top - hr.top + 6) + 'px';
+  box.style.visibility = sx < 0 || sx > hr.width ? 'hidden' : 'visible';
+}
+const svgX = (svg, cx) => { const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect(); return vb.x + (cx - r.left) * vb.width / r.width; };
+const nearestK = (xs, v) => { let b = 0; xs.forEach((x, k) => { if(Math.abs(x - v) < Math.abs(xs[b] - v)) b = k; }); return b; };
+let probePT = 'touch';
+document.addEventListener('pointerdown', e => { probePT = e.pointerType; }, true);
+document.addEventListener('click', e => {
+  const svg = e.target.closest?.('svg.probe-able');
+  document.querySelectorAll('svg.probe-able').forEach(s => { if(s !== svg && s._probeK != null) hideProbe(s); });
+  if(!svg) return;
+  const k = nearestK(svg._probe.xs, svgX(svg, e.clientX));
+  // Finger: nochmal auf dieselbe Stelle tippen blendet aus; Maus: Linie folgt ohnehin dem Zeiger
+  if(svg._probeK === k && probePT !== 'mouse') hideProbe(svg); else showProbe(svg, k);
+});
+document.addEventListener('pointerout', e => {
+  if(e.pointerType !== 'mouse') return;
+  const svg = e.target.closest?.('svg.probe-able');
+  if(svg && !svg.contains(e.relatedTarget)) hideProbe(svg);
+});
+// mit der Maus: Linie folgt dem Zeiger
+document.addEventListener('pointermove', e => {
+  if(e.pointerType !== 'mouse') return;
+  const svg = e.target.closest?.('svg.probe-able'); if(!svg) return;
+  const k = nearestK(svg._probe.xs, svgX(svg, e.clientX));
+  if(svg._probeK !== k) showProbe(svg, k);
+});
+document.addEventListener('scroll', e => { e.target.querySelectorAll?.('svg.probe-able').forEach(s => { if(s._probeK != null) placeProbe(s); }); }, true);
 
 /* ================= Start ================= */
 $('showModels').checked = store.get('wx.showModels', false);

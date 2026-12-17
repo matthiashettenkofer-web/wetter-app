@@ -390,3 +390,14 @@ main.view-hist [data-sec]{display:none!important}
 .cmp-table tr.on th button{font-weight:800}
 .mute{color:var(--mute)}
 .toggle-line{display:flex;gap:8px;align-items:center;margin:12px 0 0;font-size:14px}
+
+/* ---------- Antippen: Linie mit Werten ---------- */
+svg.probe-able{cursor:crosshair;-webkit-tap-highlight-color:transparent}
+.probe-box{position:absolute;z-index:5;pointer-events:none;width:max-content;max-width:220px;background:var(--card);color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:0 6px 20px rgba(10,20,40,.18);font-size:12.5px;line-height:1.35}
+.probe-box b{display:block;font-size:13px;margin-bottom:4px}
+.probe-box span{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.probe-box span i{width:8px;height:8px;border-radius:50%;flex:none}
+.probe-box span em{font-style:normal;font-weight:800;margin-left:auto;text-align:right}
+.probe-box span em{white-space:nowrap}
+.probe-box b{white-space:nowrap}
