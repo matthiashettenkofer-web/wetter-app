@@ -6,6 +6,8 @@
 //   leer                 → aktueller Standort per GPS (sonst Egmating)
 //   Egmating             → fester Ort aus der Liste unten
 //   48.06,11.65,Taufkirchen → beliebiger Ort (Breite, Länge, Name)
+//   Ausblick             → mittleres Widget: links die nächsten Stunden, rechts die nächsten 4 Tage
+//   Egmating; Ausblick   → beides kombiniert (mit Semikolon trennen)
 //
 // Daten: Open-Meteo.com (CC BY 4.0), Modelle von DWD, ECMWF, MeteoSwiss, GeoSphere Austria, Météo-France, UK Met Office.
 
@@ -34,6 +36,7 @@ const C = {
   ink: new Color('#ffffff'),
   mute: new Color('#ffffff', 0.72),
   faint: new Color('#ffffff', 0.18),
+  faint2: new Color('#ffffff', 0.45),
   temp: new Color('#ffb36b'),
   rain: new Color('#7cc4ff'),
   rainBar: new Color('#7cc4ff', 0.85),
@@ -154,8 +157,12 @@ function rainLine(hours){
 }
 
 /* ---------- Ort und Daten ---------- */
+// Parameter: Ort und/oder Darstellung, getrennt durch Semikolon
+const PARTS = (args.widgetParameter || '').split(';').map(s => s.trim()).filter(Boolean);
+const isLayout = t => /^(ausblick|tage|outlook)$/i.test(t);
+const LAYOUT = PARTS.some(isLayout) ? 'outlook' : 'now';
 async function getPlace(){
-  const par = (args.widgetParameter || '').trim();
+  const par = PARTS.find(t => !isLayout(t)) || '';
   if(par){
     const known = PLACES[par.toLowerCase()];
     if(known) return {...known, gps: false};
@@ -298,6 +305,56 @@ function background(w, a){
 }
 
 /* ---------- Widgets je Größe ---------- */
+// Mittleres Widget „Ausblick“: links alle 2 Stunden, rechts die nächsten 4 Tage.
+// Symbol und Temperatur stehen höher, je wärmer es ist (eigener Maßstab je Hälfte).
+const SUN_TINT = new Color('#ffd36b');
+function colSymbol(stack, k, day, size){
+  const sunny = day && (k === 'clear' || k === 'mostly');
+  symbol(stack, symbolName(k, day), size, sunny ? SUN_TINT : C.ink);
+}
+function centered(col, fn){ const r = col.addStack(); r.layoutHorizontally(); r.addSpacer(); fn(r); r.addSpacer(); return r; }
+function probText(row, p){
+  const v = Math.round(p * 100);
+  text(row, v + '\u00a0%', 11, {weight: 'semibold', color: v >= 20 ? C.rain : C.faint2});
+}
+function outlook(place, data, a){
+  const w = new ListWidget(); background(w, a); w.setPadding(10, 8, 10, 8);
+  const OFF = 30, COLW = 37;   // 8 Spalten passen auch auf schmale iPhones
+  const row = w.addStack(); row.layoutHorizontally(); row.spacing = 6;
+  // Stunden
+  const hs = [0, 2, 4, 6].map(k => a.hours[k]).filter(Boolean);
+  const ht = hs.map(h => h.t).filter(v => v != null), hlo = Math.min(...ht), hhi = Math.max(...ht), hsp = Math.max(hhi - hlo, 4);
+  const left = row.addStack(); left.layoutHorizontally(); left.setPadding(4, 2, 4, 2);
+  hs.forEach((h, k) => {
+    const col = left.addStack(); col.layoutVertically(); col.size = new Size(COLW, 0);
+    centered(col, r => text(r, k === 0 ? 'Jetzt' : h.time.slice(11, 13), 12, {color: C.mute, weight: 'semibold'}));
+    col.addSpacer(4 + Math.round((hhi - (h.t ?? hhi)) / hsp * OFF));
+    centered(col, r => colSymbol(r, cond(h.code).k, h.day, 22));
+    col.addSpacer(2);
+    centered(col, r => text(r, r0(h.t) + '°', 15, {weight: 'bold'}));
+    col.addSpacer();
+    centered(col, r => probText(r, h.prob));
+  });
+  // Tage
+  const ds = a.days.slice(0, 4);
+  const dlo = Math.min(...ds.map(d => d.max)), dhi = Math.max(...ds.map(d => d.max)), dsp = Math.max(dhi - dlo, 4);
+  const right = row.addStack(); right.layoutHorizontally(); right.setPadding(4, 2, 4, 2);
+  right.backgroundColor = new Color('#000000', 0.16); right.cornerRadius = 16;
+  ds.forEach((d, j) => {
+    const col = right.addStack(); col.layoutVertically(); col.size = new Size(COLW, 0);
+    centered(col, r => text(r, j === 0 ? 'Heute' : WD[dateOf(d.date).getDay()], 12, {color: C.mute, weight: 'semibold', scale: .8}));
+    col.addSpacer(4 + Math.round((dhi - d.max) / dsp * OFF));
+    centered(col, r => colSymbol(r, cond(d.code).k, true, 22));
+    col.addSpacer(2);
+    centered(col, r => text(r, r0(d.max) + '°', 15, {weight: 'bold'}));
+    centered(col, r => text(r, r0(d.min) + '°', 13, {color: C.mute}));
+    col.addSpacer();
+    centered(col, r => probText(r, d.prob));
+  });
+  if(data.stale){ w.addSpacer(2); const s = w.addStack(); s.addSpacer(); text(s, '⚠︎ Stand ' + hhmm(data.raw.fetchedAt), 9, {color: C.mute}); }
+  return w;
+}
+
 function small(place, data, a){
   const w = new ListWidget(); background(w, a); w.setPadding(14, 14, 12, 14);
   header(w, place, data, 12); w.addSpacer(4);
@@ -370,7 +427,7 @@ try{
   const data = await getData(place);
   const a = analyse(data.raw);
   if(!a.hours.length || !a.days.length) throw new Error('unvollständig');
-  const make = {small, medium, large, extraLarge: large, accessoryCircular: accCircular, accessoryRectangular: accRect, accessoryInline: accInline}[family] || medium;
+  const make = {small, medium: LAYOUT === 'outlook' ? outlook : medium, large, extraLarge: large, accessoryCircular: accCircular, accessoryRectangular: accRect, accessoryInline: accInline}[family] || medium;
   widget = make(place, data, a);
 }catch(e){
   widget = errorWidget(String(e.message || e));

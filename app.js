@@ -3302,6 +3302,7 @@ function openWidgetSheet(){
       </ol>
       <p><button type="button" class="btn-primary" id="widgetCopy">Code kopieren</button> <span id="widgetCopyMsg" class="hint" role="status"></span></p>
       <p class="hint"><b>Ort festlegen</b> (Feld <i>Parameter</i> beim Bearbeiten): leer = aktueller Standort, <code>Egmating</code>, <code>Taufkirchen</code> oder <code>48.06,11.62,Name</code>. Für den Sperrbildschirm gibt es eine runde, eine rechteckige und eine Text-Variante.</p>
+      <p class="hint"><b>Ausblick</b> (mittleres Widget): Parameter <code>Ausblick</code> zeigt links die nächsten Stunden, rechts die nächsten 4 Tage. Mit festem Ort: <code>Egmating; Ausblick</code>. Tipp: zwei mittlere Widgets übereinander in einem Stapel – zum Durchwischen.</p>
       <p class="hint">iOS aktualisiert Widgets selbst, meist alle 15–30 Minuten. Ein ⚠︎ vor der Uhrzeit heißt: kein Netz, es wird der letzte Stand gezeigt. Ein Tipp auf das Widget öffnet die Wetter-App in Safari. <a href="${WIDGET_URL}" target="_blank" rel="noopener">Code ansehen</a></p>
     </div>`);
 }
@@ -3317,7 +3318,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 37;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 38;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
