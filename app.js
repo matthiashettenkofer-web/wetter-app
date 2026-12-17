@@ -405,7 +405,10 @@ async function loadAlerts(loc, force = false){
   }catch{
     alerts = {key, at: Date.now(), list: [], loc: null, error: true};
   }
-  if(key === `${curLoc().lat.toFixed(2)},${curLoc().lon.toFixed(2)}`){ renderWarn(); if(data) render(data); }
+  if(key === `${curLoc().lat.toFixed(2)},${curLoc().lon.toFixed(2)}`){ renderWarn();
+    // Ort liegt außerhalb Deutschlands: DWD-Pollenindex passt nicht, neu laden (dann Open-Meteo)
+    if(!alerts.loc && !alerts.error && pollen?.src === 'dwd' && pollen.auto && pollen.key === key) pollen = null;
+    if(data) render(data); }
 }
 function renderWarn(){
   const el = $('warn');
@@ -639,6 +642,7 @@ function render(raw){
   if(dayView === 'strip') renderStrip(d, todayStr); else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
   mapSetLoc(loc);
+  loadPollen();
   if(view === 'hist') loadHist();
 }
 
@@ -670,6 +674,8 @@ function summary(d, i0){
     }
   }
   const uvMax = d.uv ? Math.max(0, ...d.uv.h.slice(i0, i0 + N).filter(v => v != null)) : 0;
+  const pt = pollenToday();
+  if(pt) parts.push(`Pollenflug heute: ${pt.name} ${PLEVEL[pt.lvl][1]}.`);
   if(uvMax >= 5.5) parts.push(`UV-Index bis ${uvCat(uvMax).n} (${uvCat(uvMax).t}): Sonnenschutz.`);
   const gmax = Math.max(...hs.map(h => h.s.gust ?? 0));
   if(gmax >= 75) parts.push(`Sturmböen bis ${Math.round(gmax)} km/h möglich.`);
@@ -1263,7 +1269,7 @@ $('infoBtn').addEventListener('click', openInfo);
 $('infoLink').addEventListener('click', openInfo);
 $('infoLink2').addEventListener('click', openInfo);
 $('setBtn').addEventListener('click', () => { renderModels(); renderOrder(); $('weighted').checked = weighted; $('setDlg').showModal(); });
-$('refreshBtn').addEventListener('click', () => { load(true); refreshMap(); if(view === 'hist') loadHist(true); });
+$('refreshBtn').addEventListener('click', () => { load(true); refreshMap(); if(view === 'hist') loadHist(true); loadPollen(true); });
 $('showModels').addEventListener('change', () => { store.set('wx.showModels', $('showModels').checked); if(data) render(data); });
 $('favList').addEventListener('click', e => {
   const p = e.target.closest('[data-i]'), dl = e.target.closest('[data-del]');
@@ -1398,6 +1404,11 @@ const MAPS = {
     cand: ['dwd:Icon_reg025_fd_sl_UV10M'],
     hint: 'Wind in 10 m Höhe aus dem globalen ICON. Zeigt, wo Sturmfelder durchziehen; einzelne Böen vor Ort stehen im Reiter „Wind“ oben.'
   },
+  f_pollen: {
+    group: 'fc', name: 'Pollen', generic: true, past: 6, opacity: .7, model: 'DWD',
+    cand: ['dwd:Pollenflug'],
+    hint: 'Pollenflug-Gefahrenindex des DWD nach Regionen (alle Pollenarten zusammen, die stärkste zählt). Einzelne Pollenarten für deinen Ort stehen im Bereich „Pollenflug“. Außerhalb der Pollensaison ist die Karte leer.'
+  },
   f_pmsl: {
     group: 'fc', name: 'Luftdruck', model: 'ICON-EU', step: 3, opacity: 1,
     cand: ['dwd:Icon-eu_reg00625_fd_sl_QFF', 'dwd:Icon_reg025_fd_sl_PMSL'],
@@ -1514,7 +1525,7 @@ async function setupKind(kind){
   mapMsg('Lade Karte vom DWD …');
   mapS.frames = [];
   let frames = [];
-  if(cfg.group === 'fc'){
+  if(cfg.group === 'fc' && !cfg.generic){
     const lay = mapS.layer[kind] ?? (mapS.layer[kind] = await findForecastLayer(cfg) || false);
     if(gen !== mapS.gen) return;
     if(!lay) return mapFail();
@@ -1538,15 +1549,17 @@ async function setupKind(kind){
     let lay = mapS.layer[kind];
     if(lay === undefined){
       lay = mapS.layer[kind] = await resolveLayer(cfg.cand) || null;
-      if(lay && cfg.anim){
+      if(lay && (cfg.anim || cfg.generic)){
         const ts = await layerTimes(lay);
-        mapS.layer[kind + 'T'] = ts ? ts.slice(-(cfg.past + 1)) : null;
+        mapS.layer[kind + 'T'] = ts ? (cfg.group === 'fc' ? ts : ts.slice(-(cfg.past + 1))) : null;
       }
     }
     if(gen !== mapS.gen) return;
     if(!lay) return mapFail();
-    const ts = mapS.layer[kind + 'T'];
-    frames = ts ? ts.map(t => ({layers: lay, time: t})) : [{layers: lay, time: null}];
+    let ts = mapS.layer[kind + 'T'];
+    // Vorhersage-Ebenen ohne Modelllauf (Pollen): ab heute, sonst das jüngste Bild
+    if(ts && cfg.group === 'fc'){ const t0 = new Date().setHours(0, 0, 0, 0); ts = ts.filter(t => t >= t0).length ? ts.filter(t => t >= t0) : ts.slice(-1); }
+    frames = ts ? ts.map(t => ({layers: lay, time: t, fc: cfg.group === 'fc', model: cfg.model})) : [{layers: lay, time: null}];
   }
   mapS.frames = frames; mapS.at = Date.now();
   mapS.idx = cfg.group === 'fc' ? 0 : frames.reduce((best, f, i) => f.fc ? best : i, 0);   // jüngstes gemessenes Bild
@@ -1761,7 +1774,7 @@ if('IntersectionObserver' in window){
 }else initMap();
 
 /* ================= Reihenfolge der Bereiche ================= */
-const SECS = [['warn', 'Warnungen'], ['chips', 'Modell-Auswahl'], ['hours', 'Nächste 48 Stunden'], ['maps', 'Karten vom DWD'], ['days', 'Nächste Tage'], ['agree', 'Einigkeit der Modelle']];
+const SECS = [['warn', 'Warnungen'], ['chips', 'Modell-Auswahl'], ['hours', 'Nächste 48 Stunden'], ['maps', 'Karten vom DWD'], ['days', 'Nächste Tage'], ['pollen', 'Pollenflug'], ['agree', 'Einigkeit der Modelle']];
 function secOrder(){
   const known = SECS.map(s => s[0]);
   const o = store.get('wx.order', []).filter(x => known.includes(x.id));
@@ -2080,6 +2093,172 @@ $('views').addEventListener('click', e => { const b = e.target.closest('[data-vi
 $('histPeriods').addEventListener('click', e => { const b = e.target.closest('[data-hp]'); if(b) showHistP(b.dataset.hp); });
 showHistP(histP);
 showView(view);
+
+/* ================= Pollenflug =================
+   1. Wahl: Pollenflug-Gefahrenindex des DWD (opendata.dwd.de, einmal täglich gegen 11 Uhr, heute/morgen/übermorgen,
+      27 Regionen). Der DWD liefert zu den Regionen keine Koordinaten; wir ordnen den Ort über ungefähre
+      Regionsmittelpunkte zu (eigene Schätzung), die Region lässt sich in der Karte selbst wählen.
+   2. Wahl (außerhalb Deutschlands oder wenn der DWD nicht erreichbar ist): Open-Meteo Air Quality (CAMS Europa,
+      Pollenkörner je m³, nur in der Pollensaison, 4 Tage). */
+const POLLEN_URL = 'https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json';
+const POLLEN_REGIONS = [
+  [11, 'Schleswig-Holstein/Hamburg: Inseln und Marschen', [[54.4, 8.7]]],
+  [12, 'Schleswig-Holstein/Hamburg: Geest', [[54.1, 9.8], [53.6, 10.0]]],
+  [20, 'Mecklenburg-Vorpommern', [[53.8, 12.5], [54.1, 13.4]]],
+  [31, 'Westliches Niedersachsen/Bremen', [[52.8, 7.8], [53.1, 8.8]]],
+  [32, 'Östliches Niedersachsen', [[52.4, 10.2], [53.0, 10.6]]],
+  [41, 'NRW: Rheinisch-Westfälisches Tiefland', [[51.5, 7.0], [51.9, 7.6]]],
+  [42, 'NRW: Ostwestfalen', [[52.0, 8.7]]],
+  [43, 'NRW: Mittelgebirge', [[51.1, 7.9], [50.6, 6.7]]],
+  [50, 'Brandenburg und Berlin', [[52.5, 13.4], [52.3, 12.6], [51.8, 14.2]]],
+  [61, 'Sachsen-Anhalt: Tiefland', [[52.1, 11.7], [51.5, 12.0]]],
+  [62, 'Sachsen-Anhalt: Harz', [[51.7, 10.9]]],
+  [71, 'Thüringen: Tiefland', [[51.1, 11.0]]],
+  [72, 'Thüringen: Mittelgebirge', [[50.6, 10.8], [50.5, 11.8]]],
+  [81, 'Sachsen: Tiefland', [[51.3, 12.4], [51.2, 13.8]]],
+  [82, 'Sachsen: Mittelgebirge', [[50.6, 12.9], [50.6, 13.9]]],
+  [91, 'Hessen: Nordhessen und Mittelgebirge', [[51.2, 9.4], [50.6, 9.4]]],
+  [92, 'Hessen: Rhein-Main', [[50.1, 8.7], [49.8, 8.6]]],
+  [101, 'Rheinland-Pfalz: Rhein, Pfalz, Nahe und Mosel', [[49.9, 8.2], [49.3, 8.2], [49.9, 7.0]]],
+  [102, 'Rheinland-Pfalz: Mittelgebirge', [[50.4, 7.5], [49.6, 7.4]]],
+  [103, 'Saarland', [[49.4, 6.9]]],
+  [111, 'Baden-Württemberg: Oberrhein und unteres Neckartal', [[49.3, 8.6], [48.5, 7.9], [47.9, 7.7]]],
+  [112, 'Baden-Württemberg: Hohenlohe, mittlerer Neckar, Oberschwaben', [[49.2, 9.7], [48.8, 9.2], [48.0, 9.6]]],
+  [113, 'Baden-Württemberg: Mittelgebirge', [[48.2, 8.2], [48.4, 9.3]]],
+  [121, 'Bayern: Allgäu, Oberbayern, Bayerischer Wald', [[47.8, 11.6], [47.7, 10.4], [48.0, 12.5], [48.9, 13.4]]],
+  [122, 'Bayern: Donauniederungen', [[48.75, 11.6], [48.8, 12.7], [48.5, 10.5]]],
+  [123, 'Bayern: nördlich der Donau', [[49.4, 11.1], [49.8, 12.0], [49.2, 12.3]]],
+  [124, 'Bayern: Mainfranken', [[49.85, 10.0], [50.1, 9.7]]]
+];
+const POLLEN_NAMES = {Hasel: 'Hasel', Erle: 'Erle', Esche: 'Esche', Birke: 'Birke', Graeser: 'Gräser', Roggen: 'Roggen', Beifuss: 'Beifuß', Ambrosia: 'Ambrosia'};
+const PLEVEL = {'0': [0, 'keine', '#cfd8e3'], '0-1': [.5, 'keine–gering', '#d6eda8'], '1': [1, 'gering', '#ffe14d'], '1-2': [1.5, 'gering–mittel', '#ffbe3d'],
+  '2': [2, 'mittel', '#ff9a1f'], '2-3': [2.5, 'mittel–hoch', '#f2612e'], '3': [3, 'hoch', '#d8001d']};
+// Open-Meteo: Körner je m³ → Stufe 0–3 (eigene Anhaltswerte, keine amtliche Einteilung)
+const OM_POLLEN = [['birch_pollen', 'Birke', [1, 10, 100]], ['alder_pollen', 'Erle', [1, 10, 100]], ['grass_pollen', 'Gräser', [1, 10, 50]],
+  ['mugwort_pollen', 'Beifuß', [1, 6, 30]], ['ragweed_pollen', 'Ambrosia', [1, 6, 30]], ['olive_pollen', 'Olive', [1, 10, 100]]];
+let pollen = null;   // {key, src:'dwd'|'om', ...}
+
+function inGermany(l){ return l.lat > 47.2 && l.lat < 55.1 && l.lon > 5.8 && l.lon < 15.1; }
+function guessRegion(l){
+  let best = null, bd = 1e9;
+  POLLEN_REGIONS.forEach(([id, , pts]) => pts.forEach(([a, b]) => {
+    const d = (a - l.lat) ** 2 + ((b - l.lon) * Math.cos(l.lat * Math.PI / 180)) ** 2;
+    if(d < bd){ bd = d; best = id; }
+  }));
+  return best;
+}
+const regionName = id => POLLEN_REGIONS.find(r => r[0] === id)?.[1] || '';
+
+async function loadPollen(force = false){
+  const loc = curLoc(); if(!loc) return;
+  const key = `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;
+  if(!force && pollen && pollen.key === key && Date.now() - pollen.at < 3 * 3600e3) return renderPollen();
+  if(loadPollen.busy === key) return;
+  loadPollen.busy = key;
+  try{ await loadPollenNow(loc, key, force); }finally{ loadPollen.busy = null; }
+}
+async function loadPollenNow(loc, key, force){
+  const choice = store.get('wx.pollenRegion', 'auto');
+  // Bright Sky kennt keine Warnregion = Ort liegt nicht in Deutschland
+  const abroad = alerts && alerts.key === key && !alerts.error && !alerts.loc;
+  const region = choice !== 'auto' ? +choice : inGermany(loc) && !abroad ? guessRegion(loc) : null;
+  let res = null;
+  if(region){
+    try{
+      let file = store.get('wx.pollenFile', null);
+      if(force || !file || Date.now() - file.at > 3 * 3600e3){
+        const r = await fetch(POLLEN_URL, {cache: 'no-store'});
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        file = {at: Date.now(), last: j.last_update, content: j.content.map(c => ({id: c.partregion_id === -1 ? c.region_id : c.partregion_id, p: c.Pollen}))};
+        store.set('wx.pollenFile', file);
+      }
+      const entry = file.content.find(c => c.id === region);
+      if(entry) res = {src: 'dwd', region, auto: choice === 'auto', last: file.last, pollen: entry.p};
+    }catch{ /* weiter mit Open-Meteo */ }
+  }
+  if(!res){
+    try{
+      const vars = OM_POLLEN.map(p => p[0]).join(',');
+      const u = new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
+      u.search = new URLSearchParams({latitude: loc.lat, longitude: loc.lon, timezone: 'auto', hourly: vars, forecast_days: 4});
+      const r = await fetch(u); if(!r.ok) throw new Error('HTTP ' + r.status);
+      const h = (await r.json()).hourly;
+      const days = [...new Set(h.time.map(t => t.slice(0, 10)))].slice(0, 4);
+      const types = OM_POLLEN.map(([k, name, th]) => ({name, th, max: days.map(d => {
+        let m = null; h.time.forEach((t, i) => { if(t.startsWith(d) && h[k]?.[i] != null) m = Math.max(m ?? 0, h[k][i]); }); return m; })}));
+      res = {src: 'om', days, types, region, dwdFailed: !!region};
+    }catch{ res = {src: 'none', region}; }
+  }
+  pollen = {key, at: Date.now(), ...res};
+  if(data) render(data); else renderPollen();   // auch die Zusammenfassung oben aktualisieren
+}
+// Tage des DWD-Index relativ zu heute (die Datei kann von gestern sein)
+function dwdDays(){
+  const fileDay = (pollen.last || '').slice(0, 10);
+  const today = ymd(new Date());
+  const off = /^\d{4}-\d\d-\d\d$/.test(fileDay) ? Math.round((dateOf(today) - dateOf(fileDay)) / 864e5) : 0;
+  return [['today', 0], ['tomorrow', 1], ['dayafter_to', 2]].map(([k, n]) => ({k, rel: n - off})).filter(d => d.rel >= 0);
+}
+const relName = n => n === 0 ? 'Heute' : n === 1 ? 'Morgen' : WD[(new Date().getDay() + n) % 7];
+const omLevel = (v, th) => v == null ? null : v < th[0] ? '0' : v < th[1] ? '1' : v < th[2] ? '2' : '3';
+// Zeilen einheitlich: [{name, cells:[{lvl:'0'..'3'|null, raw}]}], Spalten: Tagesnamen
+function pollenRows(){
+  if(pollen?.src === 'dwd'){
+    const ds = dwdDays();
+    return {cols: ds.map(d => relName(d.rel)), rows: Object.keys(POLLEN_NAMES).filter(k => pollen.pollen?.[k]).map(k => ({
+      name: POLLEN_NAMES[k], cells: ds.map(d => { const v = pollen.pollen[k][d.k]; return {lvl: PLEVEL[v] ? v : null}; })}))};
+  }
+  if(pollen?.src === 'om'){
+    const today = ymd(new Date());
+    const idx = pollen.days.map((d, i) => [d, i]).filter(([d]) => d >= today);
+    return {cols: idx.map(([d]) => relName(Math.round((dateOf(d) - dateOf(today)) / 864e5))), rows: pollen.types.map(t => ({
+      name: t.name, cells: idx.map(([, i]) => ({lvl: omLevel(t.max[i], t.th), raw: t.max[i]}))}))};
+  }
+  return {cols: [], rows: []};
+}
+function renderPollen(){
+  const box = $('pollenBody'); if(!box) return;
+  if(!pollen){ box.innerHTML = '<p class="hint">Lade Pollenflug …</p>'; return; }
+  const {cols, rows} = pollenRows();
+  const active = rows.filter(r => r.cells.some(c => c.lvl && PLEVEL[c.lvl][0] > 0));
+  const quiet = rows.filter(r => !active.includes(r));
+  const chip = c => { if(!c.lvl) return '<td class="pl-none">–</td>'; const [, t, col] = PLEVEL[c.lvl];
+    return `<td><span class="pl" style="--pc:${col}" title="${t}${c.raw != null ? ', ' + Math.round(c.raw) + ' Körner/m³' : ''}">${t}</span></td>`; };
+  let html = '';
+  if(pollen.src === 'none' || !rows.length){
+    html = '<p class="hint">Pollenflug gerade nicht verfügbar.</p>';
+  }else{
+    html += active.length
+      ? `<div class="scroll"><table class="pollen-table"><thead><tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${active.map(r => `<tr><th>${r.name}</th>${r.cells.map(chip).join('')}</tr>`).join('')}</tbody></table></div>`
+      : '<p class="pollen-calm">Derzeit keine Pollenbelastung.</p>';
+    if(quiet.length && active.length) html += `<p class="hint">Keine Belastung: ${quiet.map(r => r.name).join(', ')}.</p>`;
+    else if(quiet.length) html += `<p class="hint">Geprüft: ${quiet.map(r => r.name).join(', ')}.</p>`;
+  }
+  // Quelle und Region
+  const opts = `<option value="auto">automatisch${pollen.region && store.get('wx.pollenRegion', 'auto') === 'auto' ? ' (' + esc(regionName(pollen.region)) + ')' : ''}</option>` +
+    POLLEN_REGIONS.map(([id, n]) => `<option value="${id}" ${String(store.get('wx.pollenRegion', 'auto')) === String(id) ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  html += `<label class="pollen-region">Region des DWD-Pollenindex <select id="pollenRegion">${opts}</select></label>`;
+  html += `<p class="hint">${pollen.src === 'dwd'
+    ? `Quelle: Pollenflug-Gefahrenindex des Deutschen Wetterdienstes für „${esc(regionName(pollen.region))}“, Stand ${esc(pollen.last || '')}. Der DWD aktualisiert ihn einmal täglich gegen 11 Uhr${dwdDays().length < 3 ? '; freitags gibt es keinen Wert für übermorgen' : ''}.`
+    : pollen.src === 'om'
+      ? `Quelle: Open-Meteo, Pollenmodell des europäischen Copernicus-Atmosphärendienstes (CAMS), Höchstwert je Tag. Stufen sind eigene Anhaltswerte aus Körnern je m³, keine amtliche Einteilung.${pollen.dwdFailed ? ' (Der DWD-Index war gerade nicht erreichbar.)' : ''}`
+      : ''}</p>`;
+  box.innerHTML = html;
+}
+// für die Zusammenfassung oben: stärkste Belastung heute
+function pollenToday(){
+  if(!pollen) return null;
+  const {rows} = pollenRows();
+  let best = null;
+  rows.forEach(r => { const c = r.cells[0]; if(c?.lvl && PLEVEL[c.lvl][0] >= 1.5 && (!best || PLEVEL[c.lvl][0] > PLEVEL[best.lvl][0])) best = {name: r.name, lvl: c.lvl}; });
+  return best;
+}
+$('pollenBody').addEventListener('change', e => {
+  if(e.target.id !== 'pollenRegion') return;
+  store.set('wx.pollenRegion', e.target.value);
+  loadPollen(true);
+});
 
 /* ================= Bedienleiste unten (App-Modus) ================= */
 $('dock').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if(b) $(b.dataset.go).click(); });
