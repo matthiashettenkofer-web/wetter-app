@@ -1359,7 +1359,7 @@ $('warn').addEventListener('toggle', e => {
   if(w.open) store.set('wx.openWarn', w.dataset.w);
   else if(store.get('wx.openWarn', null) === w.dataset.w) store.set('wx.openWarn', null);
 }, true);
-let tab = 'temp';
+let tab = store.get('wx.tab', 'temp');
 function showTab(t){
   tab = ['temp', 'rain', 'wind', 'uv'].includes(t) ? t : 'temp';
   store.set('wx.tab', tab);
@@ -3038,12 +3038,11 @@ function openSheet(title, secs = [], html = ''){
   body.scrollTop = 0;
   requestAnimationFrame(() => dispatchEvent(new Event('resize')));
 }
-$('sheetDlg').addEventListener('close', () => { sheetBack(); if(tab !== 'temp') showTab('temp'); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); });
+$('sheetDlg').addEventListener('close', () => { sheetBack(); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); });
 // Antippen außerhalb schließt das Blatt
 ['sheetDlg', 'moreDlg'].forEach(id => $(id).addEventListener('click', e => { if(e.target === e.currentTarget) e.currentTarget.close(); }));
 
-function openHours(t = 'rain'){ openSheet('Nächste 48 Stunden', ['hours']); showTab(t); }
-$('hoursMore').addEventListener('click', () => openHours('rain'));
+function openHours(t = 'rain'){ showTab(t); document.querySelector('[data-sec="hours"]').scrollIntoView({behavior: 'smooth', block: 'start'}); }
 
 const TILE_ORDER = ['winter', 'wind', 'pollen', 'uv', 'wear', 'act', 'detail'];
 const TILE_OPEN = {winter: ['Winter & Glätte', 'winter'], act: ['Aktivitäten', 'act'], detail: ['Wetter-Details', 'detail'], pollen: ['Pollenflug', 'pollen']};
@@ -3068,6 +3067,26 @@ $('tiles').addEventListener('click', e => {
   if(t.html) return openSheet(t.label, [], t.html);
   const [title, sec] = TILE_OPEN[k]; openSheet(title, [sec]);
 });
+
+/* ----- Schmale Leiste oben, sobald der Kopf weggescrollt ist ----- */
+{
+  const bar = document.createElement('div'); bar.id = 'miniBar'; bar.className = 'mini-bar';
+  bar.innerHTML = '<button type="button" aria-label="Nach oben"><span class="mb-ic"></span><b class="mb-t"></b><span class="mb-c"></span><span class="mb-l"></span></button>';
+  document.body.append(bar);
+  const sync = () => {
+    bar.className = 'mini-bar ' + [...$('hero').classList].filter(c => c.startsWith('sky-')).join(' ') + (bar.classList.contains('show') ? ' show' : '');
+    bar.querySelector('.mb-ic').innerHTML = $('nowIcon').innerHTML;
+    bar.querySelector('.mb-t').textContent = $('nowTemp').textContent;
+    bar.querySelector('.mb-c').textContent = $('nowCond').textContent;
+    bar.querySelector('.mb-l').textContent = $('locName').textContent;
+  };
+  const mo = new MutationObserver(sync);
+  ['nowIcon', 'nowTemp', 'nowCond', 'locName'].forEach(id => mo.observe($(id), {childList: true, characterData: true, subtree: true}));
+  mo.observe($('hero'), {attributes: true, attributeFilter: ['class']});
+  sync();
+  new IntersectionObserver(([e]) => bar.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0)).observe(document.querySelector('.hero .top'));
+  bar.addEventListener('click', () => window.scrollTo({top: 0, behavior: 'smooth'}));
+}
 
 /* ----- Ein Tag im Detail ----- */
 function openDaySheet(date){
