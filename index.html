@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mehrmodell-Wetter</title>
+<meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
+<meta name="theme-color" content="#2a6fb8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wetter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hero" class="hero sky-day-clear">
+  <div class="top">
+    <button id="locBtn" class="loc" aria-haspopup="dialog"><span id="locName">Egmating</span> <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="tools">
+      <button id="refreshBtn" class="icon-btn" aria-label="Aktualisieren"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="setBtn" class="icon-btn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+    </div>
+  </div>
+  <div class="now">
+    <div id="nowIcon" class="now-icon"></div>
+    <div class="now-main">
+      <div id="nowTemp" class="now-temp">–°</div>
+      <div id="nowCond" class="now-cond">Lade Vorhersage …</div>
+      <div id="nowMeta" class="now-meta"></div>
+    </div>
+  </div>
+  <p id="summary" class="summary"></p>
+  <div id="stamp" class="stamp"></div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="h48">
+    <div class="card-head">
+      <h2 id="h48">Nächste 48 Stunden</h2>
+      <label class="switch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
+    </div>
+    <div id="legend" class="legend" hidden></div>
+    <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur, Niederschlag und Wind der nächsten 48 Stunden"></svg></div>
+    <p class="hint">Linie = <span id="meanLabel">Mittel aller Modelle</span>, Fläche = Spanne zwischen kältestem und wärmstem Modell. Balken = Niederschlag, je dunkler, desto mehr Modelle sind sich einig.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h10">
+    <div class="card-head"><h2 id="h10">Nächste Tage</h2></div>
+    <ol id="days" class="days"></ol>
+    <p class="hint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen.</p>
+  </section>
+
+  <section class="card" aria-labelledby="hcmp">
+    <div class="card-head"><h2 id="hcmp">Wie einig sind sich die Modelle?</h2></div>
+    <div id="agree" class="agree"></div>
+  </section>
+
+  <footer class="foot">
+    <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
+    <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
+  </footer>
+</main>
+
+<dialog id="locDlg" class="sheet">
+  <form method="dialog" class="sheet-head"><h2>Orte</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <ul id="favList" class="fav-list"></ul>
+  <button id="gpsBtn" class="wide-btn">Meinen Standort verwenden</button>
+  <label class="field-label" for="search">Ort hinzufügen</label>
+  <input id="search" type="search" placeholder="z. B. Garmisch-Partenkirchen" autocomplete="off" enterkeyhint="search">
+  <ul id="results" class="results"></ul>
+</dialog>
+
+<dialog id="setDlg" class="sheet">
+  <form method="dialog" class="sheet-head"><h2>Wettermodelle</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <p class="hint">Welche Modelle sollen in den Mittelwert eingehen? Regionale Modelle (MeteoSwiss, GeoSphere) sind für Südbayern besonders fein aufgelöst, reichen aber nur wenige Tage weit.</p>
+  <label class="switch weight-switch"><input type="checkbox" id="weighted"> Gewichtetes Mittel</label>
+  <p class="hint" style="margin-top:0">Bessere Modelle zählen mehr: in den ersten 48 Stunden die fein aufgelösten Regionalmodelle (DWD ICON, MeteoSwiss, GeoSphere), danach ECMWF. NOAA GFS zählt nur halb. Die Gewichte stehen bei jedem Modell (bis 48 h / danach).</p>
+  <ul id="modelList" class="model-list"></ul>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

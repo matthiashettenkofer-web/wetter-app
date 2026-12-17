@@ -1,0 +1,9 @@
+# Mehrmodell-Wetter
+
+Wetter-App (PWA) für die nächsten 48 Stunden und 10 Tage. Sie zeigt mehrere Wettermodelle
+(DWD ICON, ECMWF, MeteoSwiss, GeoSphere Austria, Météo-France, NOAA GFS, optional UKMO, KNMI, GEM)
+und deren Mittelwert samt Streuung.
+
+- Daten: [Open-Meteo](https://open-meteo.com/) (kostenlos für nicht-kommerzielle Nutzung, CC BY 4.0), kein API-Schlüssel nötig
+- Reine statische Dateien: auf jedem HTTPS-Webspace lauffähig (z. B. GitHub Pages)
+- Auf dem Handy: Seite öffnen → „Zum Home-Bildschirm“
