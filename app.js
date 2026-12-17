@@ -593,7 +593,7 @@ function render(raw){
   drawHours(d, i0);
   drawRain(d, i0);
   drawWind(d, i0);
-  renderDays(d, todayStr);
+  renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
 }
 
@@ -649,64 +649,76 @@ function drawHours(d, i0){
   const N = Math.min(48, d.times.length - i0);
   const S = [];
   for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
-  const step = 30, padL = 22, padR = 22;
+  const step = 46, padL = 26, padR = 26, H = 282;
   const W = padL + padR + step * (N - 1);
-  const H = 222;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
-  // Bereiche (y)
-  const yIconTop = 4, yTempTop = 70, yTempBot = 180, yTime = 206;
-  const showModels = $('showModels').checked;
+  const yLbl = 18, yTop = 96, yBot = 212, ySun = 246;
   let lo = Math.min(...S.map(s => s.tmin ?? Infinity)), hi = Math.max(...S.map(s => s.tmax ?? -Infinity));
   if(!isFinite(lo)){ lo = 0; hi = 10; }
   if(hi - lo < 6){ const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; }
-  const yT = v => yTempBot - (v - lo) / (hi - lo) * (yTempBot - yTempTop);
+  const yT = v => yBot - (v - lo) / (hi - lo) * (yBot - yTop);
   const css = getComputedStyle(document.documentElement);
   const mute = css.getPropertyValue('--mute').trim() || '#667';
   const line = css.getPropertyValue('--line').trim() || '#ddd';
+  const showModels = $('showModels').checked;
 
-  let o = DEFS;
-  // Nachtstunden schattieren
-  S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
-  // Tageswechsel
-  for(let k = 1; k < N; k++){
-    if(hh(d.times[i0 + k]) === '00'){
-      const dn = WD[dateOf(d.times[i0 + k]).getDay()];
-      o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
-      o += `<text x="${x(k) - step/2 + 5}" y="${yTempTop - 8}" font-size="12" font-weight="800" fill="${mute}">${dn}</text>`;
-    }
-  }
-  // Symbole alle 3 h
-  S.forEach((s, k) => { if(k % 3 === 0){ o += `<g transform="translate(${x(k) - 17} ${yIconTop}) scale(.31)">${iconSVG(s.code, s.day).replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(DEFS, '')}</g>`; } });
-  // Spanne
+  // Farbverlauf der Kurve nach Temperatur
+  let grad = '';
+  for(let g = 0; g <= 6; g++){ const t = hi - (hi - lo) * g / 6; grad += `<stop offset="${(g / 6).toFixed(3)}" stop-color="${tCol(t)}"/>`; }
+  let o = DEFS + `<defs><linearGradient id="tGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${yT(hi)}" x2="0" y2="${yT(lo)}">${grad}</linearGradient></defs>`;
+  S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k) - step/2}" y="${yLbl + 8}" width="${step}" height="${H - yLbl - 8}" fill="var(--night)"/>`; });
+  // Uhrzeiten oben, um Mitternacht der Wochentag
+  S.forEach((s, k) => {
+    const t = d.times[i0 + k], mid = hh(t) === '00';
+    if(mid) o += `<line x1="${x(k) - step/2}" y1="${yLbl + 8}" x2="${x(k) - step/2}" y2="${H}" stroke="${line}" stroke-width="1.5"/>`;
+    o += `<text x="${x(k)}" y="${yLbl}" text-anchor="middle" font-size="13" font-weight="${k === 0 || mid ? 800 : 600}" fill="${k === 0 || mid ? 'currentColor' : mute}">${k === 0 ? 'Jetzt' : mid ? WD[dateOf(t).getDay()] : hh(t)}</text>`;
+  });
+  // Spanne der Modelle, dezent
   const band = S.map((s, k) => s.tmax == null ? null : [x(k), yT(s.tmax), yT(s.tmin)]).filter(Boolean);
-  if(band.length){
-    o += `<path d="M${band.map(b => `${b[0]},${b[1]}`).join(' L')} L${band.slice().reverse().map(b => `${b[0]},${b[2]}`).join(' L')}Z" fill="var(--temp)" opacity=".18"/>`;
-  }
-  // Einzelmodelle
+  if(band.length) o += `<path d="M${band.map(b => `${b[0]},${b[1]}`).join(' L')} L${band.slice().reverse().map(b => `${b[0]},${b[2]}`).join(' L')}Z" fill="currentColor" opacity=".07"/>`;
   if(showModels){
     d.models.forEach((id, mi) => {
       const m = MODELS.find(z => z.id === id);
-      const pts = S.map((s, k) => s.per[mi] == null ? null : `${x(k)},${yT(s.per[mi])}`);
       let path = '', pen = false;
-      pts.forEach(p => { if(p){ path += (pen ? ' L' : ' M') + p; pen = true; } else pen = false; });
-      if(path) o += `<path d="${path}" fill="none" stroke="${m.c}" stroke-width="1.6" opacity=".9"/>`;
+      S.forEach((s, k) => { const v = s.per[mi]; if(v != null){ path += (pen ? ' L' : ' M') + `${x(k)},${yT(v)}`; pen = true; } else pen = false; });
+      if(path) o += `<path d="${path}" fill="none" stroke="${m.c}" stroke-width="1.5" opacity=".85"/>`;
     });
   }
-  // Mittel
-  const mpts = S.map((s, k) => s.t == null ? null : `${x(k)},${yT(s.t)}`).filter(Boolean);
-  o += `<path d="M${mpts.join(' L')}" fill="none" stroke="var(--temp)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  // Temperaturwerte alle 3 h
-  S.forEach((s, k) => { if(k % 3 === 0 && s.t != null){
-    o += `<circle cx="${x(k)}" cy="${yT(s.t)}" r="3.5" fill="var(--temp)"/>`;
-    o += `<text x="${x(k)}" y="${yT(s.tmax ?? s.t) - 8}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${r0(s.t)}°</text>`;
-  }});
-  // Uhrzeiten
-  S.forEach((s, k) => { if(k % 3 === 0){
-    const lbl = k === 0 ? 'Jetzt' : hh(d.times[i0 + k]);
-    o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${lbl}</text>`;
-  }});
+  // weiche Kurve (Catmull-Rom als Bézier)
+  const P = S.map((s, k) => s.t == null ? null : [x(k), yT(s.t)]);
+  let path = '';
+  for(let k = 0; k < P.length; k++){
+    if(!P[k]) continue;
+    if(!P[k - 1]){ path += ` M${P[k][0]},${P[k][1]}`; continue; }
+    const p0 = P[k - 2] || P[k - 1], p1 = P[k - 1], p2 = P[k], p3 = P[k + 1] || P[k];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    path += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1].toFixed(1)}`;
+  }
+  o += `<path d="${path}" fill="none" stroke="url(#tGrad)" stroke-width="5" stroke-linecap="round"/>`;
+  // je Stunde: Symbol über der Kurve, Wert auf der Kurve
+  S.forEach((s, k) => {
+    if(s.t == null) return;
+    const y = yT(s.t);
+    o += `<g transform="translate(${x(k) - 16} ${y - 54}) scale(.29)">${iconSVG(s.code, s.day).replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(DEFS, '')}</g>`;
+    o += `<text x="${x(k)}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor" stroke="var(--card)" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${r0(s.t)}</text>`;
+  });
+  // Sonnenauf- und -untergang
+  const t0 = Date.parse(d.times[i0]);
+  const sunAt = [];
+  d.days.forEach((_, j) => {
+    ['sunrise', 'sunset'].forEach(kind => {
+      const v = d.D[kind]?.map(a => a[j]).find(Boolean);
+      if(v){ const f = (Date.parse(v) - t0) / 3600e3; if(f >= 0 && f <= N - 1) sunAt.push({f, up: kind === 'sunrise', t: v.slice(11, 16)}); }
+    });
+  });
+  sunAt.forEach(({f, up, t}) => {
+    const cx = padL + f * step;
+    o += `<line x1="${cx}" y1="${yBot + 8}" x2="${cx}" y2="${ySun - 16}" stroke="#ffb21e" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+    o += `<g transform="translate(${cx} ${ySun})"><path d="M-9 4 a9 9 0 0 1 18 0z" fill="#ffc22e"/><line x1="-13" y1="4.5" x2="13" y2="4.5" stroke="#ffb21e" stroke-width="2" stroke-linecap="round"/><path d="${up ? 'M0 -14 l-4 5 h8z' : 'M0 -6 l-4 -5 h8z'}" fill="#ffb21e"/></g>`;
+    o += `<text x="${cx}" y="${ySun + 24}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${t}</text>`;
+  });
   svg.innerHTML = o;
 }
 
@@ -882,7 +894,8 @@ function renderChips(raw){
 }
 
 /* ----- Tagesliste ----- */
-function renderDays(d, todayStr){
+const DROP = '<svg class="drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1z" fill="currentColor"/></svg>';
+function renderDays(d, todayStr, nowT){
   const start = Math.max(0, d.days.indexOf(todayStr));
   const list = [];
   for(let j = start; j < d.days.length; j++){ const s = dayStats(d, j); if(s.n) list.push({date: d.days[j], j, s}); }
@@ -891,18 +904,21 @@ function renderDays(d, todayStr){
   const open = store.get('wx.openDay', null);
   $('days').innerHTML = list.map(({date, j, s}) => {
     const dp = useEns(d) ? d.ens.dprob[j] : null;
-    const rain = dp != null
-      ? (dp >= .1 || s.wetN > 0 ? `${fmt1(s.p)} mm<small>${Math.round(dp * 100)} %</small>` : `<small>trocken</small>`)
-      : (s.wetN > 0 ? `${fmt1(s.p)} mm<small>${s.wetN}/${s.pN} Mod.</small>` : `<small>trocken</small>`);
+    const share = dp != null ? dp : (s.pN ? s.wetN / s.pN : 0);
+    const wet = s.p != null && s.p >= 0.1 && (share >= .1 || s.wetN > 0);
+    const mid = wet
+      ? `<span class="drain"><b>${fmt1(s.p)}</b>${DROP}<span>${Math.round(share * 100)} %</span></span>`
+      : `<span class="dicon">${iconSVG(s.code, true)}</span>`;
+    const isToday = date === todayStr && nowT != null;
     return `<li class="day">
-      <button aria-expanded="${open === date}" data-day="${date}">
-        <span class="dname">${dayName(date, todayStr)}<small>${dayShort(date)}</small></span>
-        <span class="dicon">${iconSVG(s.code, true)}</span>
-        <span class="drain">${rain}</span>
+      <button aria-expanded="${open === date}" data-day="${date}" aria-label="${dayName(date, todayStr)}, ${dayShort(date)}">
+        <span class="dname">${date === todayStr ? 'Heute' : WD[dateOf(date).getDay()]}</span>
+        ${mid}
         <span class="dmin">${r0(s.min)}°</span>
         <span class="range" title="Spanne der Modelle: Tiefst ${r0(s.minLo)}…${r0(s.minHi)}°, Höchst ${r0(s.maxLo)}…${r0(s.maxHi)}°">
-          <span class="spread" style="left:${pct(s.minLo)}%;width:${(pct(s.maxHi) - pct(s.minLo)).toFixed(1)}%;background:linear-gradient(90deg,${tCol(s.minLo)},${tCol(s.maxHi)})"></span>
+          <span class="spread" style="left:${pct(s.minLo)}%;width:${(pct(s.maxHi) - pct(s.minLo)).toFixed(1)}%"></span>
           <span class="mean" style="left:${pct(s.min)}%;width:${Math.max(2, pct(s.max) - pct(s.min)).toFixed(1)}%;background:linear-gradient(90deg,${tCol(s.min)},${tCol(s.max)})"></span>
+          ${isToday ? `<span class="nowdot" style="left:${pct(Math.min(Math.max(nowT, lo), hi))}%" title="jetzt ${r0(nowT)}°"></span>` : ''}
         </span>
         <span class="dmax">${r0(s.max)}°</span>
       </button>
@@ -918,7 +934,7 @@ function dayDetail(d, j, s){
   }).join('');
   const sr = s.sunrise ? s.sunrise.slice(11, 16) : '–', ss = s.sunset ? s.sunset.slice(11, 16) : '–';
   const sun = s.sun != null ? `${fmt1(s.sun / 3600)} h Sonne · ` : '';
-  return `<div class="ddetail"><p class="hint" style="margin:0 0 6px">${sun}Sonne ${sr}–${ss} Uhr · Böen bis ${r0(s.gust)} km/h</p>
+  return `<div class="ddetail"><p class="hint" style="margin:0 0 6px">${dayShort(d.days[j])} · ${esc(cond(s.code).t)} · ${sun}Sonne ${sr}–${ss} Uhr · Böen bis ${r0(s.gust)} km/h</p>
     <div class="scroll"><table><thead><tr><th>Modell</th><th>Min</th><th>Max</th><th>mm</th><th>Wetter</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function tCol(t){
@@ -1099,6 +1115,16 @@ $('warn').addEventListener('toggle', e => {
   if(w.open) store.set('wx.openWarn', w.dataset.w);
   else if(store.get('wx.openWarn', null) === w.dataset.w) store.set('wx.openWarn', null);
 }, true);
+let tab = store.get('wx.tab', 'temp');
+function showTab(t){
+  tab = ['temp', 'rain', 'wind'].includes(t) ? t : 'temp';
+  store.set('wx.tab', tab);
+  document.querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  ['temp', 'rain', 'wind'].forEach(x => $('pane-' + x).toggleAttribute('hidden', x !== tab));
+  $('modelSwitch').toggleAttribute('hidden', tab !== 'temp');
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); });
+showTab(tab);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') load(); });
 
 /* ================= Start ================= */

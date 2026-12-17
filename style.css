@@ -53,7 +53,7 @@ main{max-width:1000px;margin:0 auto;padding:16px max(12px,env(safe-area-inset-le
 .hint{color:var(--mute);font-size:13px;margin:10px 0 0}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chart-wrap{margin:0 -16px;padding:0 16px;scrollbar-width:thin}
-.hour-chart{display:block;height:222px}
+.hour-chart{display:block;height:282px}
 .wind-chart{display:block;height:300px}
 .verdict{margin:0 0 8px;font-weight:700}
 .warn{display:grid;gap:10px;margin-bottom:12px}
@@ -173,3 +173,22 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
 .sev li{padding:8px 12px;border-radius:10px;font-size:15px}
 .link-btn{background:none;border:0;padding:8px 0;color:var(--rain);font-weight:700;text-decoration:underline;min-height:44px;text-align:left}
 .loc{min-width:0;max-width:calc(100% - 156px)}.loc #locName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.loc svg{flex:none}
+
+/* ---------- Reiter ---------- */
+.tabs{display:flex;gap:8px;margin:2px 0 10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;min-height:40px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--rain);background:none;color:var(--rain);font-weight:700;font-size:15px}
+.tab.on{background:var(--rain);color:#fff}
+/* ---------- Tageszeilen (schlank) ---------- */
+.day>button{grid-template-columns:3.4em 5.8em 2.4em minmax(0,1fr) 2.4em;gap:10px;min-height:52px}
+.dname{font-size:17px}
+.dicon{display:flex;justify-content:center}
+.dicon svg{width:38px;height:38px}
+.drain{display:flex;align-items:center;justify-content:flex-start;gap:4px;font-size:13px;color:var(--rain);font-weight:700;white-space:nowrap}
+.drain b{font-weight:800}
+.drain .drop{width:11px;height:15px;flex:none}
+.dmin,.dmax{font-size:17px}
+.range{height:10px}
+.range .spread{background:currentColor;opacity:.12}
+.nowdot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 0 0 2px var(--card)}
+@media (max-width:420px){.day>button{grid-template-columns:3.1em 5.4em 2.2em minmax(0,1fr) 2.2em;gap:8px}.dicon svg{width:34px;height:34px}}

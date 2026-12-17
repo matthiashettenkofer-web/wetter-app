@@ -45,26 +45,29 @@
   <section class="card" aria-labelledby="h48">
     <div class="card-head">
       <h2 id="h48">Nächste 48 Stunden</h2>
-      <label class="switch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
+      <label class="switch" id="modelSwitch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
     </div>
-    <div id="legend" class="legend" hidden></div>
-    <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur der nächsten 48 Stunden"></svg></div>
-    <p class="hint">Linie = <span id="meanLabel">Mittel aller Modelle</span>, Fläche = Spanne zwischen kältestem und wärmstem Modell.</p>
-  </section>
-
-  <section class="card" aria-labelledby="hrain">
-    <div class="card-head"><h2 id="hrain">Niederschlag</h2></div>
-    <div id="rainHead" class="rain-head"></div>
-    <div class="scroll chart-wrap"><svg id="rainChart" class="rain-chart" role="img" aria-label="Niederschlagswahrscheinlichkeit und -menge der nächsten 48 Stunden"></svg></div>
-    <p id="rainHint" class="hint"></p>
-  </section>
-
-  <section class="card" aria-labelledby="hwind">
-    <div class="card-head"><h2 id="hwind">Wind</h2></div>
-    <div id="windHead" class="rain-head wind-head"></div>
-    <p id="windVerdict" class="verdict"></p>
-    <div class="scroll chart-wrap"><svg id="windChart" class="wind-chart" role="img" aria-label="Wind und Böen der nächsten 48 Stunden"></svg></div>
-    <p class="hint">Breite helle Balken = Böen, schmale kräftige Balken = Mittelwind (km/h). Gestrichelte Linien = DWD-Warnschwellen: 50 Windböen, 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige Böen. Pfeile zeigen, wohin der Wind weht.</p>
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="temp">Temperatur</button>
+      <button class="tab" role="tab" data-tab="rain">Niederschlag</button>
+      <button class="tab" role="tab" data-tab="wind">Wind</button>
+    </div>
+    <div id="pane-temp">
+      <div id="legend" class="legend" hidden></div>
+      <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur der nächsten 48 Stunden"></svg></div>
+      <p class="hint">Kurve = <span id="meanLabel">Mittel aller Modelle</span>, graue Fläche = Spanne zwischen kältestem und wärmstem Modell. Unten: Sonnenauf- und -untergang.</p>
+    </div>
+    <div id="pane-rain" hidden>
+      <div id="rainHead" class="rain-head"></div>
+      <div class="scroll chart-wrap"><svg id="rainChart" class="rain-chart" role="img" aria-label="Niederschlagswahrscheinlichkeit und -menge der nächsten 48 Stunden"></svg></div>
+      <p id="rainHint" class="hint"></p>
+    </div>
+    <div id="pane-wind" hidden>
+      <div id="windHead" class="rain-head wind-head"></div>
+      <p id="windVerdict" class="verdict"></p>
+      <div class="scroll chart-wrap"><svg id="windChart" class="wind-chart" role="img" aria-label="Wind und Böen der nächsten 48 Stunden"></svg></div>
+      <p class="hint">Breite helle Balken = Böen, schmale kräftige Balken = Mittelwind (km/h). Gestrichelte Linien = DWD-Warnschwellen: 50 Windböen, 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige Böen. Pfeile zeigen, wohin der Wind weht.</p>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="h10">
