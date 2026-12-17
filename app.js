@@ -3119,8 +3119,13 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 26;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
-$('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`;
+const APP_VER = 27;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const showVer = () => {
+  const pr = document.getElementById('satProbe') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'satProbe'}));
+  $('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`
+    + ` · oben: Rand ${Math.round(pr.offsetHeight)} pt, Ort-Knopf ab ${Math.round($('locBtn').getBoundingClientRect().top + scrollY)} pt`;
+};
+$('moreBtn').addEventListener('click', showVer); showVer();
 
 /* ================= Start ================= */
 $('showModels').checked = store.get('wx.showModels', false);
