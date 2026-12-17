@@ -41,6 +41,9 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     </div>
   </div>
   <p id="summary" class="summary"></p>
+  <div id="nowcast" class="nowcast" hidden></div>
+  <p id="wear" class="wear" hidden></p>
+  <div class="hero-act"><button id="shareBtn" class="share-btn" type="button">Teilen</button></div>
   <div id="stamp" class="stamp"></div>
 </header>
 
@@ -140,9 +143,29 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     <p class="hint" id="dayHint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen. Ab Tag 11 nur noch Tendenz: So weit rechnet praktisch nur noch ECMWF.</p>
   </section>
 
+  <section class="card" data-sec="winter" aria-labelledby="hwinter">
+    <div class="card-head"><h2 id="hwinter">Winter &amp; Glätte</h2></div>
+    <div id="winterBody"><p class="hint">Lade …</p></div>
+  </section>
+
+  <section class="card" data-sec="act" aria-labelledby="hact">
+    <div class="card-head"><h2 id="hact">Aktivitäten</h2></div>
+    <div id="actBody"></div>
+  </section>
+
+  <section class="card" data-sec="detail" aria-labelledby="hdetail">
+    <div class="card-head"><h2 id="hdetail">Wetter-Details</h2></div>
+    <div id="detailBody"><p class="hint">Lade …</p></div>
+  </section>
+
   <section class="card" data-sec="pollen" aria-labelledby="hpollen">
     <div class="card-head"><h2 id="hpollen">Pollenflug</h2></div>
     <div id="pollenBody"><p class="hint">Lade Pollenflug …</p></div>
+  </section>
+
+  <section class="card" data-sec="compare" aria-labelledby="hcompare">
+    <div class="card-head"><h2 id="hcompare">Orte im Vergleich</h2></div>
+    <div id="compareBody"></div>
   </section>
 
   <section class="card" data-sec="agree" aria-labelledby="hcmp">
@@ -150,9 +173,15 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     <div id="agree" class="agree"></div>
   </section>
 
+  <section class="card" data-sec="verify" aria-labelledby="hverify">
+    <div class="card-head"><h2 id="hverify">Trefferquote am Ort</h2></div>
+    <div id="verifyBody"></div>
+  </section>
+
   <footer class="foot">
     <p><button id="infoLink" class="link-btn">Wetterdienste erklärt: Quellen, Begriffe, Zuverlässigkeit</button></p>
     <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Warnungen und MOSMIX-Stationsvorhersage: Deutscher Wetterdienst über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>. Pollenflug: Deutscher Wetterdienst (Pollenflug-Gefahrenindex), außerhalb Deutschlands CAMS über Open-Meteo. UV-Index: Copernicus Atmosphere Monitoring Service (CAMS) und NOAA GFS über Open-Meteo. Karten: <a href="https://maps.dwd.de/" target="_blank" rel="noopener">GeoServer des DWD</a> (Geodatenzugangsgesetz/GeoNutzV), Grundkarte TopPlusOpen © BKG (dl-de/by-2-0), Kartenbibliothek <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>. Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
+    <p>Regen-Ansage, Schnee, Glätte, Details und Ortsvergleich: Open-Meteo (Modellmix, in Mitteleuropa ICON-D2/ICON des DWD). Luftqualität: Copernicus CAMS über Open-Meteo. Messwerte für die Trefferquote: DWD-Stationen über Bright Sky.</p>
     <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
   </footer>
 </main>

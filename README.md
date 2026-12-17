@@ -11,6 +11,12 @@ und deren Mittelwert samt Streuung.
 - Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
 - Rückblick (eigener Reiter): 7 Tage, 30 Tage, 12 Monate mit echten Temperaturen (Monats- und Tagesgrafik), Abweichung vom Mittel 1991–2020 und Tagesliste (nach Monaten aufklappbar); Skalen der wischbaren Grafiken bleiben beim Scrollen stehen (Open-Meteo Historical Weather API: ERA5/ERA5-Land, ECMWF-IFS-Analysen)
 - Karten mit Gruppe „Vorhersage“: ICON-Modellkarten des DWD (Niederschlag, Tagessumme, Temperatur, Wind, Luftdruck) bis 72 Stunden
+- Regen-Ansage auf die Viertelstunde im Kopfbereich („Regen ab 14:30, dauert etwa 45 Minuten“, Open-Meteo `minutely_15`, in Mitteleuropa ICON-D2), dazu „Was ziehe ich an?“ und ein Teilen-Knopf
+- Winter & Glätte: Schneehöhe, Neuschnee je Tag, Schneefallgrenze, Glätte-Zeiträume (Glatteis, Schneeglätte, überfrierende Nässe, Reif) als eigene Abschätzung
+- Aktivitäten: Zeitfenster für Radfahren, Joggen, Spaziergang, Wäsche, Grillen, Gartenarbeit (heute bis übermorgen)
+- Wetter-Details: Luftqualität (CAMS, Europäischer Luftqualitätsindex), Gewitterrisiko (CAPE), Schwüle, Nebel und Sicht, Luftdruckverlauf, Tageslänge, Mondphase
+- Orte im Vergleich: alle gespeicherten Orte für 3 Tage nebeneinander
+- Trefferquote am Ort: Die App speichert täglich die Modellvorhersagen und vergleicht sie mit Messwerten der nächsten DWD-Station (Bright Sky); auf Wunsch gewichtet der Mittelwert danach
 - Reihenfolge der Bereiche in den Einstellungen festlegbar, Bereiche ausblendbar
 - Pollenflug: Gefahrenindex des DWD (heute bis übermorgen, Region automatisch oder wählbar), sonst CAMS-Pollen über Open-Meteo; DWD-Pollenkarte in den Vorhersagekarten
 - UV-Index nach WHO-Stufen: CAMS (Copernicus) für 5 Tage, danach NOAA GFS, über Open-Meteo
