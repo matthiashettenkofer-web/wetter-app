@@ -5,11 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
+<meta name="app-ver" content="33">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wetter">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Fehleranzeige: zeigt Skriptfehler sichtbar an (zur Fehlersuche auf dem iPhone)
+(function(){
+  var shown = 0;
+  function show(msg){
+    if(shown++ > 3) return;
+    var put = function(){
+      var d = document.getElementById('errBar');
+      if(!d){ d = document.createElement('div'); d.id = 'errBar'; d.className = 'err-bar'; d.onclick = function(){ d.remove(); }; document.body.appendChild(d); }
+      d.textContent = (d.textContent ? d.textContent + '\n' : '') + 'Fehler: ' + msg;
+    };
+    if(document.body) put(); else addEventListener('DOMContentLoaded', put);
+  }
+  addEventListener('error', function(e){ if(e.message) show(e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
+  addEventListener('unhandledrejection', function(e){ var r = e.reason; show('Promise: ' + (r && (r.message || r) || '?')); });
+})();
+</script>
 <script>/* Als App vom Home-Bildschirm gestartet? Dann Bedienleiste unten (siehe style.css) */
 if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /[?&]app\b/.test(location.search)) document.documentElement.classList.add('app-mode');
 // iPhone/iPad (auch iPadOS, das sich als Mac ausgibt) als App vom Home-Bildschirm

@@ -456,7 +456,7 @@ function load(force = false){
   loadRun = loadNow(force).finally(() => { loadRun = null; if(loadAgain){ loadAgain = false; load(true); } });
   return loadRun;
 }
-let lastLoad = 0;
+let lastLoad = 0, loadInfo = null;
 async function loadNow(force = false){
   if(cur === -1 && (force || !gpsLoc || Date.now() - (gpsLoc.at || 0) > GPS_MIN * 60e3)){
     if(gpsLoc){
@@ -482,6 +482,7 @@ async function loadNow(force = false){
     if(!force && Date.now() - cached.at < STALE_MIN * 60e3) return;
   }
   $('refreshBtn').classList.add('spin');
+  loadInfo = {at: Date.now(), ok: null, msg: 'läuft'};
   try{
     const ensP = Promise.allSettled(ENS_MODELS.map(id => fetchEns(loc, id)));
     const uvP = fetchUV(loc).catch(() => null);
@@ -499,10 +500,12 @@ async function loadNow(force = false){
     pruneCache();
     store.set(key, merged);
     lastLoad = Date.now();
+    loadInfo = {at: Date.now(), ok: true, msg: `${ok.length} Modelle`};
     render(merged);
   }catch(e){
-    if(!cached) showError('Vorhersage konnte nicht geladen werden. Bitte Internetverbindung prüfen.');
-    else $('stamp').textContent = stampText(cached) + ' · offline, zeige letzten Stand';
+    loadInfo = {at: Date.now(), ok: false, msg: e?.name === 'AbortError' ? 'Zeitüberschreitung' : (e?.message || String(e))};
+    if(!cached) showError('Vorhersage konnte nicht geladen werden (' + loadInfo.msg + '). Bitte Internetverbindung prüfen.');
+    else $('stamp').textContent = stampText(cached) + ' · nicht aktualisiert (' + loadInfo.msg + '), zeige letzten Stand';
     // nach dem Aufwachen ist das Netz oft noch nicht bereit: in 5 Sekunden noch einmal versuchen
     clearTimeout(retryT); retryT = setTimeout(() => load(), 5000);
   }finally{
@@ -3226,8 +3229,14 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 32;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
-$('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`;
+const APP_VER = 33;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const showVer = () => {
+  const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
+  $('appVer').textContent = `Version ${APP_VER} (Seite ${pv}) · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`
+    + (loadInfo ? ` · letzter Abruf ${t(loadInfo.at)}: ${loadInfo.ok === true ? 'ok' : loadInfo.ok === false ? 'Fehler' : ''} ${loadInfo.msg}` : ' · noch kein Abruf');
+};
+$('moreBtn').addEventListener('click', showVer); showVer();
 
 /* ================= Start ================= */
 $('showModels').checked = store.get('wx.showModels', false);

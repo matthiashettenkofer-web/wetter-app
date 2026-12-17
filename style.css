@@ -615,3 +615,5 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .rs-h:not(:first-child){margin-top:14px}
 .rs-chart{display:block}
 #dayViews button{padding:4px 11px}
+.err-bar{position:fixed;left:10px;right:10px;bottom:calc(max(env(safe-area-inset-bottom,0px),10px) + 90px);z-index:3000;background:#b3261e;color:#fff;font:600 12px/1.35 system-ui,sans-serif;padding:10px 12px;border-radius:12px;white-space:pre-wrap;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.app-ver{white-space:normal}
