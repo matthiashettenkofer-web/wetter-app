@@ -1,5 +1,5 @@
 // Service Worker: hält die App-Dateien offline bereit. Wetterdaten speichert app.js selbst.
-const CACHE = 'wx-v5';
+const CACHE = 'wx-v6';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

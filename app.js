@@ -981,6 +981,66 @@ async function search(q){
   }catch{ $('results').innerHTML = '<li><span class="hint">Suche nicht möglich (offline?).</span></li>'; }
 }
 
+/* ================= Wetterdienste erklärt ================= */
+const CONCEPTS = [
+  ['Rohmodell', 'Ein Computerprogramm, das die Atmosphäre in ein Gitter aus Punkten zerlegt und mit physikalischen Gleichungen in die Zukunft rechnet. Die Gitterweite (z. B. 2 km) sagt, wie fein das Modell hinschaut: Je feiner, desto besser werden Berge, Gewitter und Föhn erfasst, desto kürzer reicht aber meist die Vorhersage.'],
+  ['Ensemble', 'Dasselbe Modell wird viele Male gerechnet, jedes Mal mit leicht veränderten Startwerten. Liegen die Läufe eng beieinander, ist die Lage sicher; streuen sie stark, ist sie unsicher. Die Regenwahrscheinlichkeit in dieser App ist der Anteil der Läufe (DWD ICON-EPS und ECMWF-Ensemble, zusammen rund 90), die in der Stunde mindestens 0,1 mm berechnen.'],
+  ['MOS / MOSMIX', 'Model Output Statistics: Rohmodelle werden mit jahrelangen Messreihen einer Station verglichen und statistisch korrigiert, z. B. weil ein Modell an einem Ort nachts regelmäßig zu warm ist. MOSMIX ist diese Stationsvorhersage des Deutschen Wetterdienstes. Kommerzielle Anbieter wie Weather Channel, Foreca oder Kachelmann arbeiten nach demselben Prinzip.'],
+  ['Gewichtetes Mittel', 'Statt alle Quellen gleich zu zählen, zählen bessere mehr: in den ersten 48 Stunden die fein aufgelösten Regionalmodelle und MOSMIX, danach ECMWF. NOAA GFS zählt nur halb. Abschaltbar in den Einstellungen.'],
+  ['Spanne und Einigkeit', 'Die helle Fläche in der Temperaturgrafik reicht vom kältesten bis zum wärmsten Modell. Je breiter, desto unsicherer. Der Abschnitt „Wie einig sind sich die Modelle?“ fasst das pro Tag zusammen.']
+];
+const DETAILS = {
+  dwd_mosmix:               {who: 'Deutscher Wetterdienst (Offenbach)', grid: 'Punktvorhersage für rund 5.400 Stationen, dicht in Deutschland', range: '10 Tage', pro: 'Statistisch an Messwerten korrigiert, besonders gut bei Temperatur und Tageshöchst- und Tiefstwerten. Eigene Regenwahrscheinlichkeit.', con: 'Gilt für den Standort der Station, nicht genau für deinen Ort. Niederschlag eher geglättet, einzelne Gewitter schwer zu treffen.', how: 'Über den freien Dienst Bright Sky'},
+  dwd_icon_seamless:        {who: 'Deutscher Wetterdienst', grid: 'ICON-D2 2 km (bis 2 Tage), ICON-EU 7 km (bis 5 Tage), danach ICON global 13 km', range: 'ca. 7 Tage', pro: 'Für Deutschland optimiert, sehr fein in den ersten 48 Stunden, ICON-D2 wird alle 3 Stunden neu gerechnet und nutzt Radardaten.', con: 'Nach 2 Tagen gröber; mittelfristig etwas schwächer als ECMWF.', how: 'Open-Meteo (Open Data des DWD)'},
+  ecmwf_ifs:                {who: 'Europäisches Zentrum für mittelfristige Wettervorhersage (Reading/Bonn)', grid: '9 km, weltweit', range: 'bis 10–15 Tage', pro: 'Seit Jahren das beste Globalmodell; 2025 der größte Sprung in der Vorhersagegüte seit über zehn Jahren.', con: 'Für lokale Effekte wie Föhn, Nebel oder einzelne Gewitter zu grob.', how: 'Open-Meteo (ECMWF Open Data)'},
+  meteoswiss_icon_seamless: {who: 'MeteoSwiss (Bundesamt für Meteorologie, Schweiz)', grid: 'ICON-CH1 1 km (ca. 33 Stunden), ICON-CH2 2 km (ca. 5 Tage)', range: 'ca. 5 Tage', pro: 'Feinstes Modell in der App, auf den Alpenraum zugeschnitten: stark bei Föhn, Alpengewittern und Inversionen.', con: 'Gebiet endet nördlich etwa in Süddeutschland, außerhalb keine Werte. Kurze Reichweite.', how: 'Open-Meteo (Open Data von MeteoSwiss)'},
+  geosphere_seamless:       {who: 'GeoSphere Austria (früher ZAMG, Wien)', grid: 'AROME 2,5 km für Österreich und Umgebung, danach ECMWF', range: 'ca. 2,5 Tage fein, dann ECMWF', pro: 'Gut bei Alpennähe, Föhn und Gewittern im Voralpenland.', con: 'Fein nur kurzfristig; danach im Grunde ECMWF.', how: 'Open-Meteo (Open Data von GeoSphere)'},
+  meteofrance_seamless:     {who: 'Météo-France', grid: 'AROME 1,3 km (Frankreich und Ränder), ARPEGE Europa ca. 11 km', range: 'ca. 4 Tage', pro: 'Gutes Kurzfristmodell, unabhängige Zweitmeinung zu den deutschen Modellen.', con: 'Bayern liegt am Rand des feinen AROME-Gebiets; meist rechnet hier das gröbere ARPEGE.', how: 'Open-Meteo (Open Data von Météo-France)'},
+  ukmo_seamless:            {who: 'UK Met Office (Exeter)', grid: '10 km, weltweit', range: 'ca. 7 Tage', pro: 'In internationalen Vergleichen meist zweitbestes Globalmodell.', con: 'Global eher grob, wenig Alpendetails.', how: 'Open-Meteo (Open Data des Met Office)'},
+  ncep_gfs_seamless:        {who: 'NOAA / National Weather Service (USA)', grid: 'ca. 13 km, weltweit', range: '16 Tage', pro: 'Lange Reichweite, frei verfügbar seit jeher, oft in Apps verwendet.', con: 'Für Mitteleuropa meist das schwächste der großen Modelle; deshalb nur halbes Gewicht und standardmäßig aus.', how: 'Open-Meteo (gemeinfrei)'},
+  knmi_seamless:            {who: 'KNMI (Wetterdienst der Niederlande)', grid: 'Harmonie-AROME Europa ca. 5,5 km, danach ECMWF', range: 'ca. 2,5 Tage fein, dann ECMWF', pro: 'Feines Regionalmodell für Westeuropa.', con: 'Für Südbayern kein Vorteil gegenüber den Alpenmodellen.', how: 'Open-Meteo (Open Data des KNMI)'},
+  cmc_gem_seamless:         {who: 'Environment Canada', grid: 'ca. 15 km, weltweit', range: 'ca. 10 Tage', pro: 'Unabhängige Zusatzmeinung für die mittlere Frist.', con: 'In Europa Mittelfeld.', how: 'Open-Meteo (Open Government Licence Kanada)'}
+};
+const RANK_SHORT = ['meteoswiss_icon_seamless', 'dwd_icon_seamless', 'dwd_mosmix', 'geosphere_seamless', 'ecmwf_ifs', 'meteofrance_seamless', 'ukmo_seamless', 'knmi_seamless', 'cmc_gem_seamless', 'ncep_gfs_seamless'];
+const RANK_LONG  = ['ecmwf_ifs', 'dwd_mosmix', 'ukmo_seamless', 'dwd_icon_seamless', 'meteofrance_seamless', 'cmc_gem_seamless', 'ncep_gfs_seamless'];
+const COMMERCIAL = [
+  {n: 'The Weather Channel (The Weather Company)', q: 'Laut ForecastWatch seit Jahren der genaueste Anbieter weltweit. Den Bericht hat das Unternehmen allerdings selbst in Auftrag gegeben.', i: 'Nicht eingebunden: Die Daten-API ist kostenpflichtig und richtet sich an Firmen.', l: [['ForecastWatch 2021–2024', 'https://forecastwatch.com/news/new-report-global-and-regional-weather-forecast-accuracy-overview-2021-2024/'], ['Preise', 'https://www.weathercompany.com/weather-data-apis/weather-data-apis-packages-pricing/']]},
+  {n: 'Foreca (Finnland)', q: 'Laut ForecastWatch unter den besten drei weltweit, besonders stark beim Niederschlag in Europa.', i: 'Nicht eingebunden: nur 30 Tage kostenlos testbar, danach kostenpflichtig.', l: [['ForecastWatch 2024', 'https://forecastwatch.com/2025/07/31/new-report-analysis-of-2024-one-to-five-day-out-forecasts/'], ['Foreca API', 'https://corporate.foreca.com/en/weather-data']]},
+  {n: 'AccuWeather', q: 'Wirbt mit ForecastWatch-Ergebnissen, vor allem bei der Regenwahrscheinlichkeit. Das sind eigene Werbeaussagen.', i: 'Nicht eingebunden: Die Gratisstufe ist sehr knapp und wird laut Nutzerberichten zurückgefahren (nicht offiziell bestätigt).', l: [['AccuWeather APIs', 'https://developer.accuweather.com/documentation/overview']]},
+  {n: 'Apple Wetter (WeatherKit)', q: 'Keine unabhängigen Vergleichszahlen gefunden; im Alltag solide, ähnlich anderen nachbearbeiteten Diensten (Einschätzung).', i: 'Möglich, aber nicht eingebunden: setzt das Apple Developer Program voraus (laut Trainingswissen 99 € pro Jahr) und einen kleinen Server, der jede Abfrage signiert. 500.000 Abfragen pro Monat inklusive.', l: [['WeatherKit', 'https://developer.apple.com/weatherkit/get-started/']]},
+  {n: 'Microsoft (MSN Wetter)', q: 'In einer ForecastWatch-Auswertung der 1- bis 5-Tage-Vorhersagen für 2024 auf Platz 1 weltweit.', i: 'Nicht eingebunden: keine freie Schnittstelle für Privatnutzer bekannt.', l: [['ForecastWatch 2024', 'https://forecastwatch.com/2025/07/31/new-report-analysis-of-2024-one-to-five-day-out-forecasts/']]},
+  {n: 'Kachelmannwetter', q: 'Eigenes hochaufgelöstes Modell (Super-HD) plus Nachbearbeitung; in Deutschland geschätzt, unabhängige Vergleichszahlen habe ich nicht gefunden.', i: 'Nicht eingebunden: Die API gibt es nur mit Plus-Abo.', l: [['Kachelmannwetter Plus', 'https://kachelmannwetter.com/de/info/werbung-ausschalten']]}
+];
+function renderInfo(){
+  const nm = id => MODELS.find(m => m.id === id);
+  const rank = (list, title, sub) => `<h3>${title}</h3><p class="hint">${sub}</p><ol class="rank">${list.map((id, i) => {
+    const m = nm(id); return `<li><span class="rank-n">${i + 1}</span><span class="dot" style="background:${m.c}"></span><span>${esc(m.name)}</span><i style="width:${100 - i * (70 / list.length)}%;background:${m.c}"></i></li>`;
+  }).join('')}</ol>`;
+  const st = data?.mos?.station;
+  $('infoBody').innerHTML = `
+    <section><h3>Die wichtigsten Begriffe</h3>${CONCEPTS.map(([t, x]) => `<details class="info-item"><summary>${t}</summary><p>${x}</p></details>`).join('')}</section>
+    <section><h3>Die Quellen in dieser App</h3><p class="hint">Alle sind offene Daten staatlicher Wetterdienste und für private Nutzung kostenlos. Tippe auf eine Quelle für Details.</p>
+    ${MODELS.map(m => { const d = DETAILS[m.id]; if(!d) return ''; return `<details class="info-item">
+      <summary><span class="dot" style="background:${m.c}"></span>${esc(m.name)}<small>${modelOn[m.id] ? 'geladen' : 'aus'} · Gewicht ${wTxt(m.w[0])} / ${wTxt(m.w[1])}</small></summary>
+      <dl>
+        <dt>Herausgeber</dt><dd>${d.who}</dd>
+        <dt>Auflösung</dt><dd>${d.grid}${m.id === 'dwd_mosmix' && st ? `. Für deinen Ort: Station ${esc(st.name)}, ${st.dist} km entfernt` : ''}</dd>
+        <dt>Reichweite</dt><dd>${d.range}</dd>
+        <dt>Stärken</dt><dd>${d.pro}</dd>
+        <dt>Schwächen</dt><dd>${d.con}</dd>
+        <dt>Bezug</dt><dd>${d.how}</dd>
+      </dl></details>`; }).join('')}</section>
+    <section>${rank(RANK_SHORT, 'Zuverlässigkeit: nächste 48 Stunden', 'Hier gewinnen fein aufgelöste Regionalmodelle. Fachliche Einschätzung nach Auflösung und Ausrichtung; eine offizielle Prüfung speziell für Südbayern gibt es nicht.')}
+    ${rank(RANK_LONG, 'Zuverlässigkeit: 3 bis 10 Tage', 'Hier zählen Globalmodelle. ECMWF ist laut den Auswertungen klar vorn, die Plätze danach wechseln je nach Kennzahl. Typische Reihenfolge aus den WMO-Vergleichen (Trainingswissen, Stand etwa 2025).')}
+    <p class="hint"><a href="https://www.ecmwf.int/en/about/media-centre/news/2026/2025-forecast-evaluation" target="_blank" rel="noopener">ECMWF: Auswertung 2025</a></p></section>
+    <section><h3>Amtliche Warnungen</h3>
+      <ol class="sev">${Object.values(SEV).map(v => `<li style="background:${v.c};color:${v.ink}"><b>Stufe ${v.n}</b> ${v.t}</li>`).join('')}</ol>
+      <p class="hint">Der Deutsche Wetterdienst warnt pro Gemeinde. Die App zeigt die Warnungen über Bright Sky an; für Push-Alarme bei geschlossener App eignet sich die kostenlose DWD-App „WarnWetter“.</p></section>
+    <section><h3>Kommerzielle Wetterdienste</h3><p class="hint">Diese Anbieter mischen mehrere Modelle und korrigieren sie mit Messwerten. Fast alle Genauigkeitsstudien stammen von ForecastWatch und werden teils von den Anbietern selbst bezahlt; seriös gesagt liegen Weather Company, Foreca, Microsoft und AccuWeather nah beieinander an der Spitze.</p>
+    ${COMMERCIAL.map(c => `<details class="info-item"><summary>${c.n}</summary><p><b>Qualität:</b> ${c.q}</p><p><b>In der App:</b> ${c.i}</p><p class="hint">${c.l.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ')}</p></details>`).join('')}</section>
+    <p class="hint">Stand der Angaben: Dezember 2026. Wo „Trainingswissen“ oder „Einschätzung“ steht, ist die Angabe nicht eigens geprüft.</p>`;
+}
+
 /* ================= Einstellungen ================= */
 const wTxt = w => String(w).replace('.', ',') + '×';
 function renderModels(){
@@ -989,6 +1049,10 @@ function renderModels(){
 
 /* ================= Events ================= */
 $('locBtn').addEventListener('click', () => { renderFavs(); $('results').innerHTML = ''; $('search').value = ''; $('locDlg').showModal(); });
+const openInfo = () => { renderInfo(); if($('setDlg').open) $('setDlg').close(); $('infoDlg').showModal(); };
+$('infoBtn').addEventListener('click', openInfo);
+$('infoLink').addEventListener('click', openInfo);
+$('infoLink2').addEventListener('click', openInfo);
 $('setBtn').addEventListener('click', () => { renderModels(); $('weighted').checked = weighted; $('setDlg').showModal(); });
 $('refreshBtn').addEventListener('click', () => load(true));
 $('showModels').addEventListener('change', () => { store.set('wx.showModels', $('showModels').checked); if(data) render(data); });

@@ -150,3 +150,26 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .chip.on .dot{box-shadow:0 0 0 2px #fff}
 .wind-head b{color:var(--ink)}
+
+/* ---------- Wetterdienste erklärt ---------- */
+.info-sheet{width:min(680px,calc(100vw - 24px))}
+#infoBody section{margin-bottom:22px}
+#infoBody h3{font-size:17px;font-weight:800;margin:0 0 6px}
+.info-item{border-top:1px solid var(--line)}
+.info-item summary{cursor:pointer;padding:12px 2px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:48px}
+.info-item summary small{color:var(--mute);font-weight:600;font-size:13px;margin-left:auto}
+.info-item summary .dot{margin:0}
+.info-item p{margin:0 0 10px;font-size:15px}
+.info-item dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 12px;margin:0 0 12px;font-size:15px}
+.info-item dt{color:var(--mute);font-weight:700}
+.info-item dd{margin:0}
+@media(max-width:480px){.info-item dl{grid-template-columns:minmax(0,1fr)}.info-item dd{margin-bottom:6px}}
+.rank{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px}
+.rank li{display:grid;grid-template-columns:1.6em auto minmax(0,1fr);align-items:center;gap:8px;position:relative;font-weight:700;font-size:15px;padding:4px 0}
+.rank li i{position:absolute;left:2.2em;bottom:0;height:3px;border-radius:2px;opacity:.55;max-width:calc(100% - 2.2em)}
+.rank-n{color:var(--mute);text-align:right}
+.rank .dot{margin:0}
+.sev{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.sev li{padding:8px 12px;border-radius:10px;font-size:15px}
+.link-btn{background:none;border:0;padding:8px 0;color:var(--rain);font-weight:700;text-decoration:underline;min-height:44px;text-align:left}
+.loc{min-width:0;max-width:calc(100% - 156px)}.loc #locName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.loc svg{flex:none}

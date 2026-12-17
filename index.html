@@ -22,6 +22,7 @@
   <div class="top">
     <button id="locBtn" class="loc" aria-haspopup="dialog"><svg id="locGps" viewBox="0 0 24 24" width="16" height="16" aria-label="per GPS" hidden><path d="M21 3L3 10.5l7.5 2.9L13.4 21z" fill="currentColor"/></svg><span id="locName">Egmating</span> <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="tools">
+      <button id="infoBtn" class="icon-btn" aria-label="Wetterdienste erklärt"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></svg></button>
       <button id="refreshBtn" class="icon-btn" aria-label="Aktualisieren"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button id="setBtn" class="icon-btn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
     </div>
@@ -78,6 +79,7 @@
   </section>
 
   <footer class="foot">
+    <p><button id="infoLink" class="link-btn">Wetterdienste erklärt: Quellen, Begriffe, Zuverlässigkeit</button></p>
     <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Warnungen und MOSMIX-Stationsvorhersage: Deutscher Wetterdienst über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>. Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
     <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
   </footer>
@@ -97,6 +99,12 @@
   <label class="switch weight-switch"><input type="checkbox" id="weighted"> Gewichtetes Mittel</label>
   <p class="hint" style="margin-top:0">Bessere Modelle zählen mehr: in den ersten 48 Stunden die fein aufgelösten Regionalmodelle (DWD ICON, MeteoSwiss, GeoSphere), danach ECMWF. NOAA GFS zählt nur halb. Die Gewichte stehen bei jedem Modell (bis 48 h / danach).</p>
   <ul id="modelList" class="model-list"></ul>
+  <button id="infoLink2" class="wide-btn">Mehr zu den Wetterdiensten</button>
+</dialog>
+
+<dialog id="infoDlg" class="sheet info-sheet">
+  <form method="dialog" class="sheet-head"><h2>Wetterdienste erklärt</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <div id="infoBody"></div>
 </dialog>
 
 <script src="app.js"></script>
