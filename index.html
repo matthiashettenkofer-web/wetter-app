@@ -48,7 +48,7 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
 </header>
 
 <main>
-  <div class="views" id="views"><div class="seg seg-big" role="tablist" aria-label="Ansicht"><button role="tab" data-view="fc">Vorhersage</button><button role="tab" data-view="hist">Rückblick</button></div></div>
+  <div class="views" id="views"><div class="seg seg-big" role="tablist" aria-label="Ansicht"><button role="tab" data-view="fc">Vorhersage</button><button role="tab" data-view="maps">Karten</button><button role="tab" data-view="hist">Rückblick</button></div></div>
 
   <section id="history" class="card" aria-labelledby="hhist" hidden>
     <div class="card-head"><h2 id="hhist">Rückblick</h2>
@@ -111,7 +111,7 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
   </section>
 
   <section class="card" data-sec="maps" aria-labelledby="hmap">
-    <div class="card-head"><h2 id="hmap">Karten vom DWD</h2></div>
+    <div class="card-head"><h2 id="hmap">Karten</h2><span class="card-sub">Deutscher Wetterdienst</span></div>
     <div class="map-groups">
       <div class="seg" id="mapGroups" role="tablist" aria-label="Kartengruppe"><button role="tab" data-mgroup="now">Aktuell</button><button role="tab" data-mgroup="fc">Vorhersage</button></div>
     </div>
@@ -186,11 +186,12 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
   </footer>
 </main>
 
-<nav id="dock" class="dock" aria-label="Schnellzugriff">
-  <button class="dock-loc" data-go="locBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg><span id="dockLoc">Ort</span></button>
-  <button data-go="refreshBtn" id="dockRefresh" aria-label="Aktualisieren"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><small>Neu laden</small></button>
-  <button data-go="infoBtn" aria-label="Wetterdienste erklärt"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></svg><small>Dienste</small></button>
-  <button data-go="setBtn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><small>Optionen</small></button>
+<nav id="dock" class="dock" aria-label="Bereiche">
+  <button data-view="fc" aria-label="Wetter"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 2.5v1.6M3.9 4.6l1.1 1.1M2.5 9h1.6M14.1 4.6 13 5.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8.5 20h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8.5 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><small>Wetter</small></button>
+  <button data-view="maps" aria-label="Karten"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z M9 4v13.5 M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><small>Karten</small></button>
+  <button data-view="hist" aria-label="Rückblick"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4.5H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><small>Rückblick</small></button>
+  <button data-go="locBtn" aria-haspopup="dialog" aria-label="Orte"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.4" fill="currentColor"/></svg><small>Orte</small></button>
+  <button data-go="setBtn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg><small>Mehr</small></button>
 </nav>
 
 <dialog id="locDlg" class="sheet">

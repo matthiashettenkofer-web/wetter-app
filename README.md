@@ -13,14 +13,16 @@ und deren Mittelwert samt Streuung.
 - Karten mit Gruppe „Vorhersage“: ICON-Modellkarten des DWD (Niederschlag, Tagessumme, Temperatur, Wind, Luftdruck) bis 72 Stunden
 - Regen-Ansage auf die Viertelstunde im Kopfbereich („Regen ab 14:30, dauert etwa 45 Minuten“, Open-Meteo `minutely_15`, in Mitteleuropa ICON-D2), dazu „Was ziehe ich an?“ und ein Teilen-Knopf
 - Winter & Glätte: Schneehöhe, Neuschnee je Tag, Schneefallgrenze, Glätte-Zeiträume (Glatteis, Schneeglätte, überfrierende Nässe, Reif) als eigene Abschätzung
-- Aktivitäten: Zeitfenster für Radfahren, Joggen, Spaziergang, Wäsche, Grillen, Gartenarbeit (heute bis übermorgen)
+- Aktivitäten: Stundenleiste (6–21 Uhr, ein Kästchen je Stunde) mit bester Zeit für Radfahren, Joggen, Spazieren, Wäsche, Grillen, Garten (heute bis übermorgen)
 - Wetter-Details: Luftqualität (CAMS, Europäischer Luftqualitätsindex), Gewitterrisiko (CAPE), Schwüle, Nebel und Sicht, Luftdruckverlauf, Tageslänge, Mondphase
 - Orte im Vergleich: alle gespeicherten Orte für 3 Tage nebeneinander
 - Trefferquote am Ort: Die App speichert täglich die Modellvorhersagen und vergleicht sie mit Messwerten der nächsten DWD-Station (Bright Sky); auf Wunsch gewichtet der Mittelwert danach
 - Reihenfolge der Bereiche in den Einstellungen festlegbar, Bereiche ausblendbar
 - Pollenflug: Gefahrenindex des DWD (heute bis übermorgen, Region automatisch oder wählbar), sonst CAMS-Pollen über Open-Meteo; DWD-Pollenkarte in den Vorhersagekarten
 - UV-Index nach WHO-Stufen: CAMS (Copernicus) für 5 Tage, danach NOAA GFS, über Open-Meteo
-- Vom Home-Bildschirm gestartet (App-Modus): Bedienleiste unten für Ort, Aktualisieren, Erklärungen und Einstellungen
+- Drei Ansichten: Vorhersage, Karten (eigener Reiter, Karte füllt den Bildschirm) und Rückblick
+- Vom Home-Bildschirm gestartet (App-Modus): Reiterleiste unten (Wetter, Karten, Rückblick, Orte, Mehr), Aktualisieren oben rechts
+- Lange Erklärtexte sind auf zwei Zeilen gekürzt, Antippen zeigt den ganzen Text
 - Karten vom DWD-GeoServer: Niederschlagsradar mit 2-Stunden-Radarvorhersage (animiert), Satellitenbild (Wolken), Warnkarte, Blitze; Grundkarte TopPlusOpen des BKG, Kartenbibliothek Leaflet (von unpkg.com geladen, mit Integritätsprüfung)
 - Bereich „Wetterdienste erklärt“: Begriffe, alle Quellen im Detail, Rangliste, Warnstufen, kommerzielle Dienste
 - Grafiken antippen: senkrechte Linie mit allen Werten dieses Zeitpunkts (am Computer folgt sie der Maus)

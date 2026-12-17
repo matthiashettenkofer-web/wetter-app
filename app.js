@@ -1055,9 +1055,9 @@ function renderDays(d, todayStr, nowT){
     const dp = useEns(d) ? d.ens.dprob[j] : null;
     const share = dp != null ? dp : (s.pN ? s.wetN / s.pN : 0);
     const wet = s.p != null && s.p >= 0.1 && (share >= .1 || s.wetN > 0);
-    const mid = wet
-      ? `<span class="drain"><b>${fmt1(s.p)}</b>${DROP}<span>${Math.round(share * 100)} %</span></span>`
-      : `<span class="dicon">${iconSVG(s.code, true)}</span>`;
+    const mid = `<span class="dicon">${iconSVG(s.code, true)}</span>` + (wet
+      ? `<span class="drain"><b>${fmt1(s.p)}<small> mm</small></b><span>${DROP}${Math.round(share * 100)} %</span></span>`
+      : '<span class="drain"></span>');
     const isToday = date === todayStr && nowT != null;
     const trend = j - start >= TREND_AT;
     const sep = j - start === TREND_AT ? `<li class="trend-sep">${trendText(d, j)}</li>` : '';
@@ -1774,9 +1774,12 @@ function baseAttribution(){
 }
 
 async function initMap(){
-  if(mapS.map) return;
+  if(mapS.map || mapS.busy) return;
+  mapS.busy = true;
   try{ mapS.L = await loadLeaflet(); }
   catch{ mapMsg('Kartenbibliothek konnte nicht geladen werden (keine Verbindung?).'); return; }
+  finally{ mapS.busy = false; }
+  if(mapS.map) return;
   const L = mapS.L, loc = curLoc() || DEFAULT_LOC;
   const m = mapS.map = L.map('map', {zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 11,
     maxBounds: [[25, -40], [75, 60]], tap: true}).setView([loc.lat, loc.lon], 7);
@@ -1862,7 +1865,7 @@ if('IntersectionObserver' in window){
 }else initMap();
 
 /* ================= Reihenfolge der Bereiche ================= */
-const SECS = [['warn', 'Warnungen'], ['chips', 'Modell-Auswahl'], ['hours', 'Nächste 48 Stunden'], ['maps', 'Karten vom DWD'], ['days', 'Nächste Tage'], ['winter', 'Winter & Glätte'], ['act', 'Aktivitäten'], ['detail', 'Wetter-Details'], ['pollen', 'Pollenflug'], ['compare', 'Orte im Vergleich'], ['agree', 'Einigkeit der Modelle'], ['verify', 'Trefferquote am Ort']];
+const SECS = [['warn', 'Warnungen'], ['chips', 'Modell-Auswahl'], ['hours', 'Nächste 48 Stunden'], ['days', 'Nächste Tage'], ['winter', 'Winter & Glätte'], ['act', 'Aktivitäten'], ['detail', 'Wetter-Details'], ['pollen', 'Pollenflug'], ['compare', 'Orte im Vergleich'], ['agree', 'Einigkeit der Modelle'], ['verify', 'Trefferquote am Ort']];
 function secOrder(){
   const known = SECS.map(s => s[0]);
   const o = store.get('wx.order', []).filter(x => known.includes(x.id));
@@ -2272,12 +2275,16 @@ function renderDayList(sel, nD){
 $('histDays').addEventListener('toggle', e => { const d = e.target.closest?.('[data-m]'); if(d && d.open) store.set('wx.histOpen', d.dataset.m); }, true);
 
 function showView(v){
-  view = v === 'hist' ? 'hist' : 'fc';
+  const prev = view;
+  view = ['hist', 'maps'].includes(v) ? v : 'fc';
   store.set('wx.view', view);
-  document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  document.querySelector('main').classList.toggle('view-hist', view === 'hist');
+  document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute(b.closest('#dock') ? 'aria-current' : 'aria-selected', on); });
+  const main = document.querySelector('main');
+  ['hist', 'maps'].forEach(k => { main.classList.toggle('view-' + k, view === k); document.documentElement.classList.toggle('v-' + k, view === k); });
   $('history').hidden = view !== 'hist';
-  if(view === 'hist') loadHist(); else mapS.map?.invalidateSize();
+  if(prev !== view && prev != null) window.scrollTo(0, 0);
+  if(view === 'hist') loadHist();
+  if(view === 'maps'){ if(mapS.map) requestAnimationFrame(() => mapS.map.invalidateSize()); else initMap(); }
 }
 function showHistP(p){
   histP = ['7', '30', '12'].includes(p) ? p : '30';
@@ -2457,10 +2464,10 @@ $('pollenBody').addEventListener('change', e => {
 });
 
 /* ================= Bedienleiste unten (App-Modus) ================= */
-$('dock').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if(b) $(b.dataset.go).click(); });
-new MutationObserver(() => { $('dockLoc').textContent = $('locName').textContent; }).observe($('locName'), {childList: true, characterData: true, subtree: true});
-new MutationObserver(() => { $('dockRefresh').classList.toggle('spin', $('refreshBtn').classList.contains('spin')); }).observe($('refreshBtn'), {attributes: true, attributeFilter: ['class']});
-$('dockLoc').textContent = $('locName').textContent;
+$('dock').addEventListener('click', e => {
+  const v = e.target.closest('[data-view]'); if(v){ if(v.dataset.view === view) window.scrollTo({top: 0, behavior: 'smooth'}); else showView(v.dataset.view); return; }
+  const b = e.target.closest('[data-go]'); if(b) $(b.dataset.go).click();
+});
 
 /* ================= Zusatz-Daten: Regen-Ansage, Winter, Details, Aktivitäten ================= */
 // Eine weitere Open-Meteo-Abfrage (Standard-Modellmix, in Mitteleuropa ICON-D2 des DWD) plus Luftqualität (CAMS).
@@ -2711,11 +2718,12 @@ function renderDetails(){
 const ACTS = [
   {n: 'Radfahren', dark: 2, h: [7, 20], f: h => h.pr >= .5 || h.p >= .3 || h.gust >= 50 || h.feel < -3 ? 0 : h.pr < .25 && h.p < .1 && h.wind < 22 && h.gust < 40 && h.t >= 8 && h.t <= 28 ? 2 : 1},
   {n: 'Joggen', dark: 2, h: [6, 21], f: h => h.p >= 1 || h.t > 30 || h.feel < -10 || h.gust >= 60 ? 0 : h.pr < .3 && h.t >= 3 && h.t <= 22 && (h.uv ?? 0) < 6 ? 2 : 1},
-  {n: 'Spaziergang', dark: 2, h: [8, 20], f: h => h.p >= 1.5 || h.gust >= 60 || h.feel < -12 ? 0 : h.pr < .3 && h.feel >= 0 && h.t <= 27 ? 2 : 1},
-  {n: 'Wäsche draußen', dark: 1, h: [8, 17], f: (h, nx) => h.t < 5 || nx.some(z => z.pr >= .4 || z.p >= .1) ? 0 : h.t >= 12 && h.rh < 75 && nx.every(z => z.pr < .2) ? 2 : 1},
+  {n: 'Spaziergang', s: 'Spazieren', dark: 2, h: [8, 20], f: h => h.p >= 1.5 || h.gust >= 60 || h.feel < -12 ? 0 : h.pr < .3 && h.feel >= 0 && h.t <= 27 ? 2 : 1},
+  {n: 'Wäsche draußen', s: 'Wäsche', dark: 1, h: [8, 17], f: (h, nx) => h.t < 5 || nx.some(z => z.pr >= .4 || z.p >= .1) ? 0 : h.t >= 12 && h.rh < 75 && nx.every(z => z.pr < .2) ? 2 : 1},
   {n: 'Grillen', h: [16, 21], f: h => h.pr >= .4 || h.p >= .1 || h.t < 8 || h.gust >= 45 ? 0 : h.t >= 16 && h.pr < .2 ? 2 : 1},
-  {n: 'Gartenarbeit', dark: 1, h: [8, 19], f: h => h.p >= .3 || h.pr >= .5 || h.t < 3 || h.t > 31 ? 0 : h.t >= 8 && h.t <= 25 && h.pr < .25 && h.wind < 30 ? 2 : 1}
+  {n: 'Gartenarbeit', s: 'Garten', dark: 1, h: [8, 19], f: h => h.p >= .3 || h.pr >= .5 || h.t < 3 || h.t > 31 ? 0 : h.t >= 8 && h.t <= 25 && h.pr < .25 && h.wind < 30 ? 2 : 1}
 ];
+let actDay = 0;
 function renderActs(){
   const box = $('actBody');
   if(!wxView){ box.innerHTML = ''; return; }
@@ -2723,25 +2731,41 @@ function renderActs(){
   const HS = new Map();
   const hs = i => { if(!HS.has(i)){ const s = hourStats(d, i); HS.set(i, {...s, pr: rainP(d, i, s), uv: d.uv?.h?.[i], feel: s.feel ?? s.t, gust: s.gust ?? 0, wind: s.wind ?? 0, rh: s.rh ?? 70}); } return HS.get(i); };
   const days = [...new Set(d.times.slice(i0).map(t => t.slice(0, 10)))].slice(0, 3);
-  const COL = ['#e5342b', '#f2c218', '#3fae49'];
+  if(actDay >= days.length) actDay = 0;
+  const dd = days[actDay], H0 = 6, H1 = 21;
+  const COL = ['var(--a0)', 'var(--a1)', 'var(--a2)'];
+  const hourIdx = {}; d.times.forEach((t, i) => { if(t.startsWith(dd)) hourIdx[+t.slice(11, 13)] = i; });
   const rows = ACTS.map(a => {
-    const cells = days.map(dd => {
-      const idx = []; d.times.forEach((t, i) => { const hr = +t.slice(11, 13); if(t.startsWith(dd) && i >= i0 && hr >= a.h[0] && hr <= a.h[1]) idx.push(i); });
-      if(idx.length < 2) return '<td class="mute">–</td>';
-      const sc = idx.map(i => { const h = hs(i); if(h.t == null) return 0; const nx = []; for(let k = 1; k <= 3 && i + k < d.times.length; k++) nx.push(hs(i + k));
-        const v = a.f(h, nx);
-        return h.day || !a.dark ? v : a.dark === 2 && v === 2 ? 1 : 0;   // im Dunkeln: Garten und Wäsche nein, Sport nur bei sonst bestem Wetter „geht“
-      });
-      const run = min => { let best = null, s = null; sc.forEach((v, k) => { if(v >= min){ if(s == null) s = k; if(!best || k - s > best[1] - best[0]) best = [s, k]; } else s = null; }); return best && best[1] - best[0] >= 1 ? best : null; };
-      const g = run(2), o = g ? null : run(1), w = g || o, lvl = g ? 2 : o ? 1 : 0;
-      const txt = w ? `${d.times[idx[w[0]]].slice(11, 13)}–${String(+d.times[idx[w[1]]].slice(11, 13) + 1).padStart(2, '0')} Uhr` : 'eher nicht';
-      return `<td><i class="dotc" style="background:${COL[lvl]}"></i>${txt}</td>`;
-    }).join('');
-    return `<tr><th>${a.n}</th>${cells}</tr>`;
+    const sc = {};
+    for(let hr = a.h[0]; hr <= a.h[1]; hr++){
+      const i = hourIdx[hr]; if(i == null || i < i0) continue;
+      const h = hs(i); if(h.t == null) continue;
+      const nx = []; for(let k = 1; k <= 3 && i + k < d.times.length; k++) nx.push(hs(i + k));
+      const v = a.f(h, nx);
+      sc[hr] = h.day || !a.dark ? v : a.dark === 2 && v === 2 ? 1 : 0;   // im Dunkeln: Garten und Wäsche nein, Sport nur bei sonst bestem Wetter „geht“
+    }
+    const run = min => { let best = null, st = null; for(let hr = a.h[0]; hr <= a.h[1]; hr++){ if(sc[hr] != null && sc[hr] >= min){ if(st == null) st = hr; if(!best || hr - st > best[1] - best[0]) best = [st, hr]; } else st = null; } return best && best[1] - best[0] >= 1 ? best : null; };
+    const g = run(2), o = g ? null : run(1), w = g || o, lvl = g ? 2 : o ? 1 : 0;
+    const cells = [];
+    for(let hr = H0; hr <= H1; hr++){
+      const inR = hr >= a.h[0] && hr <= a.h[1], v = sc[hr];
+      const best = w && hr >= w[0] && hr <= w[1];
+      cells.push(!inR ? '<i class="ac-x"></i>' : v == null ? '<i class="ac-past"></i>' : `<i class="${best ? 'ac-best' : ''}" style="background:${COL[v]}"></i>`);
+    }
+    const txt = w ? `${w[0]}–${w[1] + 1}<small> Uhr</small>` : Object.keys(sc).length ? 'eher nicht' : '–';
+    return `<div class="ac-row"><b class="ac-name">${a.s || a.n}</b><span class="ac-cells">${cells.join('')}</span><span class="ac-when" style="--c:${COL[lvl]}">${txt}</span></div>`;
   }).join('');
-  box.innerHTML = `<div class="scroll"><table class="act-table"><thead><tr><th></th>${days.map(dd => `<th>${dd === today ? 'Heute' : dayName(dd, today)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">Grün: bestes Zeitfenster mit passendem Wetter. Gelb: geht, mit Abstrichen (kühl, windig oder etwas Regenrisiko). Rot: eher nicht. Berücksichtigt Regen und Regenwahrscheinlichkeit, Temperatur, gefühlte Temperatur, Wind, Böen, UV und Luftfeuchte; Wäsche braucht zusätzlich 3 trockene Stunden danach. Im Dunkeln höchstens Gelb und nur bei sonst bestem Wetter (Garten und Wäsche: Rot).</p>`;
+  const ticks = [];
+  for(let hr = H0; hr <= H1; hr += 3) ticks.push(`<span style="left:${((hr - H0 + .5) / (H1 - H0 + 1) * 100).toFixed(2)}%">${hr}</span>`);
+  box.innerHTML = `<div class="seg seg-sm ac-days" role="tablist" aria-label="Tag">${days.map((x, k) => `<button role="tab" data-actday="${k}" class="${k === actDay ? 'on' : ''}" aria-selected="${k === actDay}">${x === today ? 'Heute' : dayName(x, today)}</button>`).join('')}</div>
+    <div class="ac-grid">
+      <div class="ac-row ac-head"><span></span><span class="ac-ticks">${ticks.join('')}</span><span class="ac-when">Beste Zeit</span></div>
+      ${rows}
+    </div>
+    <p class="ac-key"><span><i style="background:var(--a2)"></i>passt</span><span><i style="background:var(--a1)"></i>geht</span><span><i style="background:var(--a0)"></i>eher nicht</span><span><i class="ac-past"></i>vorbei</span></p>
+    <p class="hint">Jedes Kästchen ist eine Stunde von 6 bis 21 Uhr. Grün: passendes Wetter. Gelb: geht, mit Abstrichen (kühl, windig oder etwas Regenrisiko). Rot: eher nicht. Berücksichtigt Regen und Regenwahrscheinlichkeit, Temperatur, gefühlte Temperatur, Wind, Böen, UV und Luftfeuchte; Wäsche braucht zusätzlich 3 trockene Stunden danach. Im Dunkeln höchstens Gelb und nur bei sonst bestem Wetter (Garten und Wäsche: Rot). „Beste Zeit“ ist das längste grüne, sonst gelbe Zeitfenster.</p>`;
 }
+$('actBody').addEventListener('click', e => { const b = e.target.closest('[data-actday]'); if(b){ actDay = +b.dataset.actday; renderActs(); } });
 
 /* ----- 3. Eigene Trefferquote der Modelle am Ort ----- */
 let autoW = store.get('wx.autoW', false), LW = null;
@@ -3039,4 +3063,28 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
     if(window.ResizeObserver) new ResizeObserver(() => later(svg)).observe(svg.parentElement);
     later(svg);
   });
+})();
+
+/* ================= Erklärtexte einklappen, Temperatur im kleinen Kopf ================= */
+(() => {
+  let pend = false;
+  const run = () => {
+    pend = false;
+    document.querySelectorAll('main .card .hint').forEach(h => {
+      if(!h.classList.contains('clamp') && h.textContent.length > 120) h.classList.add('clamp');
+      if(h.classList.contains('clamp') && !h.classList.contains('open') && h.offsetParent) h.classList.toggle('more', h.scrollHeight > h.clientHeight + 2);
+    });
+  };
+  const sched = () => { if(!pend){ pend = true; requestAnimationFrame(run); } };
+  window.clampHints = sched;
+  new MutationObserver(sched).observe(document.querySelector('main'), {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden']});
+  addEventListener('resize', sched);
+  document.querySelector('main').addEventListener('click', e => {
+    const h = e.target.closest('.hint.clamp'); if(!h || e.target.closest('a,button,input,select,label')) return;
+    if(h.classList.contains('open') || h.classList.contains('more')) h.classList.toggle('open');
+  });
+  sched();
+  const top = document.querySelector('.hero .top'), nt = document.getElementById('nowTemp');
+  const cp = () => { top.dataset.now = nt.textContent.trim() === '–°' ? '' : nt.textContent.trim(); };
+  new MutationObserver(cp).observe(nt, {childList: true, characterData: true, subtree: true}); cp();
 })();

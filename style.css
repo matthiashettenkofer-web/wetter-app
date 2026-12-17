@@ -401,3 +401,98 @@ svg.probe-able{cursor:crosshair;-webkit-tap-highlight-color:transparent}
 .probe-box span em{font-style:normal;font-weight:800;margin-left:auto;text-align:right}
 .probe-box span em{white-space:nowrap}
 .probe-box b{white-space:nowrap}
+
+/* =====================================================================
+   Überarbeitung: ruhigere Karten, Reiterleiste, eigene Karten-Ansicht
+   ===================================================================== */
+:root{--a0:#ef5a4c;--a1:#f4c430;--a2:#3dbb6a;--soft:light-dark(#f3f6fa,#1d2840)}
+body{background:var(--bg)}
+.card{border-radius:24px;padding:18px 16px;margin-bottom:12px;box-shadow:0 1px 1px rgba(10,20,40,.04),0 6px 24px rgba(10,20,40,.05);
+  border:1px solid light-dark(transparent,rgba(255,255,255,.05))}
+.card-head{margin-bottom:12px;align-items:baseline}
+h2{font-size:18px;letter-spacing:-.015em}
+.card-sub{font-size:12px;font-weight:700;color:var(--mute);margin-right:auto}
+.seg{border:0;background:var(--soft);padding:3px;border-radius:999px;gap:2px}
+.seg button{color:var(--mute);border-radius:999px;min-height:32px;padding:4px 14px;font-size:13.5px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(10,20,40,.14)}
+.seg-big{background:var(--card);box-shadow:0 1px 2px rgba(10,20,40,.06)}
+.seg-big button{min-height:40px;font-size:15px}
+.seg-big button.on{background:var(--rain);color:#fff;box-shadow:none}
+.tab{border:0;background:var(--soft);color:var(--mute);min-height:36px;padding:6px 14px;font-size:14px}
+.tab.on{background:var(--ink);color:var(--card)}
+.chip{border:0;background:var(--card);box-shadow:0 1px 2px rgba(10,20,40,.06);min-height:38px;font-size:14.5px}
+.chip.on{background:var(--ink);color:var(--card)}
+.chip.on .dot{box-shadow:0 0 0 2px var(--card)}
+
+/* Erklärtexte: erst zwei Zeilen, Antippen zeigt alles */
+.card .hint.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;position:relative}
+.card .hint.clamp.more::after{content:"mehr";position:absolute;right:0;bottom:0;padding-left:2.2em;font-weight:700;color:var(--rain);
+  background:linear-gradient(90deg,transparent,var(--card) 1.6em)}
+.card .hint.clamp.open{-webkit-line-clamp:unset;display:block}
+.card .hint.clamp.open::after{content:none}
+
+/* ---------- 14 Tage: Liste mit Symbol, Regen und Temperaturbalken ---------- */
+.day>button{grid-template-columns:2.9em 34px 3.9em 2.1em minmax(0,1fr) 2.1em;gap:7px;min-height:50px;padding:6px 0}
+.dname{font-size:16px}
+.dicon svg{width:34px;height:34px}
+.drain{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.15;font-size:12px}
+.drain b{font-size:13.5px;color:var(--rain);font-weight:800;white-space:nowrap}
+.drain b small{display:inline;font-size:10.5px;font-weight:700;color:inherit}
+.drain>span{display:flex;align-items:center;gap:2px;color:var(--mute);font-weight:700;font-size:11.5px}
+.drain .drop{width:8px;height:11px;color:var(--rain)}
+.dmin,.dmax{font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.dmax{text-align:left}
+.range{height:6px;border-radius:4px;background:var(--soft)}
+.range .mean{top:0;bottom:0;border-radius:4px}
+.nowdot{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-width:2.5px}
+.day{border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+@media (max-width:380px){.day>button{grid-template-columns:2.7em 30px 3.7em 2em minmax(0,1fr) 2em;gap:5px}.dicon svg{width:30px;height:30px}}
+
+/* ---------- Aktivitäten als Stundenleiste ---------- */
+.seg-sm{display:inline-flex;margin:0 0 12px}
+.ac-grid{display:grid;gap:7px}
+.ac-row{display:grid;grid-template-columns:5.4em minmax(0,1fr) 4.4em;align-items:center;gap:8px}
+.ac-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-cells{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+.ac-cells i{display:block;aspect-ratio:1;border-radius:3px;max-height:18px}
+.ac-cells i.ac-x{background:transparent}
+.ac-cells i.ac-best{box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.28)}
+i.ac-past{background:repeating-linear-gradient(135deg,var(--line) 0 2px,transparent 2px 4px)}
+.ac-when{font-size:13px;font-weight:800;text-align:right;white-space:nowrap;color:color-mix(in srgb,var(--c,var(--ink)) 70%,var(--ink))}
+.ac-when small{font-weight:600;color:var(--mute);font-size:11px}
+.ac-head{margin-bottom:-2px}
+.ac-head .ac-when{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.ac-ticks{position:relative;height:14px;font-size:10.5px;font-weight:700;color:var(--mute)}
+.ac-ticks span{position:absolute;transform:translateX(-50%)}
+.ac-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;font-size:12px;color:var(--mute);font-weight:600}
+.ac-key span{display:flex;align-items:center;gap:5px}
+.ac-key i{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+/* ---------- Ansichten: Vorhersage | Karten | Rückblick ---------- */
+main:not(.view-maps) [data-sec="maps"]{display:none!important}
+main.view-maps [data-sec]:not([data-sec="maps"]){display:none!important}
+main.view-maps .foot{display:none}
+main.view-maps [data-sec="maps"]{display:block!important}
+html.v-maps .map{height:calc(100dvh - 330px);min-height:300px;max-height:none}
+main.view-maps [data-sec=maps] .card-head{display:none}
+main.view-maps [data-sec=maps]{padding-top:14px}
+/* Karten und Rückblick: Kopfbereich klein, nur Ort und aktuelle Temperatur */
+html.v-maps .hero,html.v-hist .hero{padding-bottom:14px}
+html.v-maps .hero :is(.now,.summary,.nowcast,.wear,.hero-act,.stamp),
+html.v-hist .hero :is(.now,.summary,.nowcast,.wear,.hero-act,.stamp){display:none!important}
+html.v-maps .top::after,html.v-hist .top::after{content:attr(data-now);font-size:26px;font-weight:800;margin-left:auto;letter-spacing:-.02em}
+html.v-maps .top .tools,html.v-hist .top .tools{order:2}
+
+/* ---------- App-Modus: Reiterleiste unten ---------- */
+@media (max-width:900px){
+  html.app-mode .views{display:none}
+  html.app-mode .top .tools{display:flex}
+  html.app-mode .top .tools #infoBtn,html.app-mode .top .tools #setBtn{display:none}
+  html.app-mode .dock{gap:2px;padding:6px;border-radius:30px;max-width:460px}
+  html.app-mode .dock button{flex:1;min-width:0;height:54px;border-radius:24px;gap:2px;color:var(--mute)}
+  html.app-mode .dock button small{font-size:10.5px}
+  html.app-mode .dock button.on{color:var(--rain);background:color-mix(in srgb,var(--rain) 13%,transparent)}
+  html.app-mode .dock button.on svg{transform:translateY(-1px)}
+  html.app-mode .dock button:active{background:var(--line)}
+  html.app-mode.v-maps .map{height:calc(100dvh - 385px - env(safe-area-inset-bottom,0px));min-height:280px}
+}
