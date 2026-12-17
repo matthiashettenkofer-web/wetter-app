@@ -1417,7 +1417,8 @@ const MAPS = {
 };
 const mapS = {
   kind: store.get('wx.map', 'radar'), L: null, map: null, base: null, marker: null,
-  ov: null, layer: {}, frames: [], idx: 0, timer: null, gen: 0, loading: null, cache: new Map()
+  ov: null, layer: {}, frames: [], idx: 0, timer: null, gen: 0, loading: null, cache: new Map(),
+  fmt: store.get('wx.mapFmt', 'image/png8')   // 8-Bit-PNG: deutlich kleinere Bilder
 };
 const groupOf = k => MAPS[k]?.group || 'now';
 
@@ -1441,11 +1442,11 @@ function wmsUrl(layers, time, size, ref){
   const m = mapS.map, L = mapS.L;
   const b = m.getBounds(), p = m.getSize();
   const sw = L.CRS.EPSG3857.project(b.getSouthWest()), ne = L.CRS.EPSG3857.project(b.getNorthEast());
-  const k = size ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  const k = size ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
   const w = size || Math.min(2048, Math.round(p.x * k)), h = size || Math.min(2048, Math.round(p.y * k));
   const q = new URLSearchParams({service: 'WMS', version: '1.3.0', request: 'GetMap', layers, styles: '',
     crs: 'EPSG:3857', bbox: [sw.x, sw.y, ne.x, ne.y].map(v => v.toFixed(0)).join(','),
-    width: w, height: h, format: 'image/png', transparent: 'true'});
+    width: w, height: h, format: size ? 'image/png' : mapS.fmt, transparent: 'true'});
   if(time) q.set('time', time);
   if(ref) q.set('dim_reference_time', ref);
   return DWD_WMS + '?' + q;
@@ -1456,7 +1457,18 @@ const floorStep = (t, step) => Math.floor(t / (step * 60e3)) * step * 60e3;
 
 // Zeitachse (und Modellläufe) aus den Capabilities einer Ebene lesen.
 // Braucht CORS beim DWD; klappt das nicht, rechnen wir die Zeitpunkte selbst.
-async function layerMeta(name){
+// Ergebnis je Ebene merken (localStorage), damit beim nächsten Öffnen keine Capabilities-Abfrage nötig ist
+const metaFly = new Map();
+function layerMeta(name, ttlMin = 10){
+  const key = 'wx.wms.' + name, c = store.get(key, null);
+  if(c && Date.now() - c.at < ttlMin * 60e3) return Promise.resolve(c.m);
+  if(metaFly.has(name)) return metaFly.get(name);
+  // auch ein Fehlschlag (z. B. CORS) wird gemerkt, dann geht es direkt über Probebilder
+  const p = fetchMeta(name).then(m => { store.set(key, {at: m ? Date.now() : Date.now() - Math.max(0, ttlMin - 30) * 60e3, m}); metaFly.delete(name); return m; });
+  metaFly.set(name, p);
+  return p;
+}
+async function fetchMeta(name){
   const short = name.split(':')[1];
   try{
     const r = await fetch(`https://maps.dwd.de/geoserver/dwd/${encodeURIComponent(short)}/ows?service=WMS&version=1.3.0&request=GetCapabilities`, {cache: 'no-store'});
@@ -1464,12 +1476,12 @@ async function layerMeta(name){
     const xml = new DOMParser().parseFromString(await r.text(), 'text/xml');
     const dims = [...xml.getElementsByTagName('Dimension')];
     const dim = n => dims.find(d => d.getAttribute('name')?.toLowerCase() === n)?.textContent || '';
-    const times = parseTimeDim(dim('time'), 400);
+    const times = parseTimeDim(dim('time'), 200);
     const runs = dim('reference_time').split(',').map(s => Date.parse(s.trim())).filter(t => !isNaN(t));
     return times ? {times, runs} : null;
   }catch{ return null; }
 }
-const layerTimes = async name => (await layerMeta(name))?.times || null;
+const layerTimes = async (name, ttl) => (await layerMeta(name, ttl))?.times || null;
 // "a,b,c" oder "start/ende/PT5M" (auch gemischt) → Liste von Zeitpunkten (ms)
 function parseTimeDim(txt, maxN = 60){
   const out = [];
@@ -1488,8 +1500,10 @@ function parseTimeDim(txt, maxN = 60){
 
 // Ebene finden, die der Server kennt (Probebild 64×64)
 async function resolveLayer(list, time){
+  const key = 'wx.wmsName.' + list[0], c = store.get(key, null);
+  if(c && Date.now() - c.at < 864e5 && list.includes(c.name)) return c.name;
   for(const name of list){
-    if(await imgOk(wmsUrl(name, time && isoMin(time), 64))) return name;
+    if(await imgOk(wmsUrl(name, time && isoMin(time), 64))){ store.set(key, {at: Date.now(), name}); return name; }
   }
   return null;
 }
@@ -1510,8 +1524,10 @@ function fcFrames(cfg, name, meta){
 }
 async function findForecastLayer(cfg){
   for(const name of cfg.cand){
-    const meta = await layerMeta(name);
+    const meta = await layerMeta(name, 30);
     const {run, times} = fcFrames(cfg, name, meta);
+    // Capabilities bekannt = Ebene existiert: kein Probebild nötig
+    if(meta && times.length) return {name, run: meta.runs?.length ? run : null, times};
     if(times.length && await imgOk(wmsUrl(name, isoMin(times[0]), 64, isoMin(run)))) return {name, run, times};
     // ohne Modelllauf-Angabe versuchen (der Server nimmt dann seinen Standardlauf)
     if(times.length && await imgOk(wmsUrl(name, isoMin(times[0]), 64))) return {name, run: null, times};
@@ -1531,6 +1547,7 @@ async function setupKind(kind){
     if(!lay) return mapFail();
     frames = lay.times.map(t => ({layers: lay.name, time: t, ref: lay.run, fc: true, model: cfg.model}));
   }else if(kind === 'radar' || kind === 'lightning'){
+    if(kind === 'radar' && mapS.layer.fc === undefined) MAPS.radar.fc.slice(0, 1).forEach(n => layerMeta(n, 4));   // parallel vorab holen
     const rad = mapS.layer.radar || await findRadar();
     if(gen !== mapS.gen) return;
     if(!rad){ return mapFail(); }
@@ -1541,16 +1558,29 @@ async function setupKind(kind){
       if(!lay) mapMsg('Blitz-Ebene nicht erreichbar, zeige nur das Radar.', true);
     }else{
       frames = rad.times.map(t => ({layers: rad.name, time: t}));
-      const fc = mapS.layer.fc ?? (mapS.layer.fc = await findNowcast(rad.times.at(-1)) || false);
-      if(gen !== mapS.gen) return;
-      if(fc) frames.push(...fc.times.map(t => ({layers: fc.name, time: t, fc: true, model: 'Radar-Vorhersage'})));
+      const nowFr = fc => fc.times.map(t => ({layers: fc.name, time: t, fc: true, model: 'Radar-Vorhersage'}));
+      if(mapS.layer.fc) frames.push(...nowFr(mapS.layer.fc));
+      else if(mapS.layer.fc === undefined){
+        // Radar sofort zeigen, die Radar-Vorhersage kommt dazu, sobald sie da ist
+        findNowcast(rad.times.at(-1)).then(fc => {
+          mapS.layer.fc = fc || false;
+          if(!fc || gen !== mapS.gen) return;
+          mapS.frames.push(...nowFr(fc));
+          buildTimeline(true);
+          $('mapTime').value = mapS.idx;
+          preload(mapS.idx + 1, 4);
+        });
+      }
     }
   }else{
     let lay = mapS.layer[kind];
     if(lay === undefined){
-      lay = mapS.layer[kind] = await resolveLayer(cfg.cand) || null;
+      const ttl = cfg.group === 'fc' ? 180 : 10;
+      let ts0 = null;
+      if(cfg.anim || cfg.generic) for(const n of cfg.cand){ ts0 = await layerTimes(n, ttl); if(ts0){ lay = n; break; } }
+      lay = mapS.layer[kind] = lay || await resolveLayer(cfg.cand) || null;
       if(lay && (cfg.anim || cfg.generic)){
-        const ts = await layerTimes(lay);
+        const ts = ts0 || await layerTimes(lay, ttl);
         mapS.layer[kind + 'T'] = ts ? (cfg.group === 'fc' ? ts : ts.slice(-(cfg.past + 1))) : null;
       }
     }
@@ -1569,17 +1599,17 @@ async function setupKind(kind){
   renderLegend2(frames[0]?.layers.split(',')[0]);
   buildTimeline();
   showFrame(mapS.idx);
-  preload(mapS.idx, 4);
+  preload(mapS.idx + 1, 6); preload(Math.max(0, mapS.idx - 6), 6);
   if(!$('mapMsg').classList.contains('soft')) mapMsg('');
 }
 
 async function findRadar(){
   const cfg = MAPS.radar;
   for(const name of cfg.cand){
-    let times = await layerTimes(name);
+    let times = await layerTimes(name, 4);
     if(times){
       times = times.slice(-(cfg.past + 1));
-      if(await imgOk(wmsUrl(name, isoMin(times.at(-1)), 64))) return (mapS.layer.radar = {name, times});
+      return (mapS.layer.radar = {name, times});
     }
     // ohne Capabilities: jüngsten 5-Minuten-Termin suchen (Daten kommen mit ein paar Minuten Verzug)
     let t = floorStep(Date.now(), cfg.step) - cfg.step * 60e3;
@@ -1594,10 +1624,10 @@ async function findRadar(){
 }
 async function findNowcast(last){
   for(const name of MAPS.radar.fc){
-    let times = await layerTimes(name);
-    if(times) times = times.filter(t => t > last).slice(0, 24);
-    else times = Array.from({length: 24}, (_, i) => last + (i + 1) * 5 * 60e3);
-    if(times.length && await imgOk(wmsUrl(name, isoMin(times[0]), 64))) return {name, times};
+    let times = await layerTimes(name, 4);
+    if(times){ times = times.filter(t => t > last).slice(0, 24); if(times.length) return {name, times}; continue; }
+    times = Array.from({length: 24}, (_, i) => last + (i + 1) * 5 * 60e3);
+    if(await imgOk(wmsUrl(name, isoMin(times[0]), 64))) return {name, times};
   }
   return null;
 }
@@ -1641,7 +1671,7 @@ function showFrame(i){
   $('mapKind').textContent = !f.time ? '' : f.fc ? (f.model === 'Radar-Vorhersage' ? 'Vorhersage' : f.model) : mapS.kind === 'radar' ? 'Radar' : 'Bild';
   $('mapStamp').classList.toggle('fc', !!f.fc); $('mapKind').classList.toggle('fc', !!f.fc);
 }
-function buildTimeline(){
+function buildTimeline(keep){
   const n = mapS.frames.length, bar = $('mapBar');
   bar.hidden = n < 2;
   $('mapTime').max = Math.max(0, n - 1);
@@ -1662,7 +1692,7 @@ function buildTimeline(){
     $('mapTo').textContent = fc0 >= 0 && t1 ? rel(t1, tl) : '';
     $('mapNow').textContent = fc0 < 0 ? 'zuletzt' : 'jetzt';
   }
-  stopAnim();
+  if(keep) updateLoad(); else stopAnim();
 }
 function stopAnim(){
   clearInterval(mapS.timer); mapS.timer = null;
@@ -1718,6 +1748,18 @@ async function initMap(){
   // Grundkarte TopPlusOpen des BKG (Bundesamt für Kartographie und Geodäsie) mit Orten und Straßen
   mapS.base = L.tileLayer.wms(BKG_WMS, {layers: 'web_light', format: 'image/png', attribution: baseAttribution(), maxZoom: 11}).addTo(m);
   mapS.ov = L.imageOverlay('data:,', m.getBounds(), {opacity: .85, interactive: false, className: 'wx-ov'}).addTo(m);
+  // kennt der Server kein 8-Bit-PNG, auf normales PNG umschalten
+  // (nur wenn dasselbe Bild als PNG klappt: ein fehlendes Einzelbild soll nichts umstellen)
+  mapS.ov.on('error', async () => {
+    const f = mapS.frames[mapS.idx];
+    if(mapS.fmt === 'image/png' || !f || mapS.fmtCheck) return;
+    mapS.fmtCheck = true;
+    const u8 = frameUrl(f);
+    mapS.fmt = 'image/png'; const png = await imgOk(frameUrl(f)); mapS.fmt = 'image/png8';
+    const ok8 = png && await imgOk(u8);
+    mapS.fmtCheck = false;
+    if(png && !ok8){ mapS.fmt = 'image/png'; store.set('wx.mapFmt', mapS.fmt); mapS.cache.clear(); showFrame(mapS.idx); }
+  });
   mapS.marker = L.circleMarker([loc.lat, loc.lon], {radius: 7, color: '#fff', weight: 3, fillColor: '#e5342b', fillOpacity: 1}).addTo(m);
   let t;
   m.on('movestart', () => { clearTimeout(t); });
@@ -1756,6 +1798,7 @@ function mapSetLoc(loc){
 function refreshMap(){
   if(!mapS.map) return;
   mapS.layer = {}; mapS.cache.clear();
+  try{ Object.keys(localStorage).filter(k => k.startsWith('wx.wms.')).forEach(k => localStorage.removeItem(k)); }catch{}
   setupKind(mapS.kind);
 }
 
@@ -1769,8 +1812,16 @@ $('mapTime').addEventListener('input', e => { stopAnim(); showFrame(+e.target.va
 showMap(mapS.kind);
 // Leaflet und Karte erst laden, wenn die Karte ins Bild scrollt (spart Daten)
 if('IntersectionObserver' in window){
-  const io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)){ io.disconnect(); initMap(); } }, {rootMargin: '300px'});
+  const io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)){ io.disconnect(); initMap(); } }, {rootMargin: '1200px'});
   io.observe($('map'));
+  // kurz nach dem Start im Hintergrund schon Kartenbibliothek und Zeitachse holen
+  setTimeout(() => {
+    if(mapS.map || document.querySelector('[data-sec="maps"]')?.classList.contains('sec-off')) return;
+    loadLeaflet().catch(() => {});
+    const c = MAPS[mapS.kind];
+    if(c.anim || c.group === 'fc') layerMeta(c.cand[0], c.group === 'fc' ? 30 : 4);
+    if(mapS.kind === 'radar') layerMeta(MAPS.radar.fc[0], 4);
+  }, 1500);
 }else initMap();
 
 /* ================= Reihenfolge der Bereiche ================= */

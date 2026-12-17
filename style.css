@@ -258,15 +258,25 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
 html.app-mode .hero{padding-top:calc(max(env(safe-area-inset-top,0px),24px) + 14px)}
 @media (max-width:900px){
   html.app-mode .top .tools{display:none}
-  html.app-mode .dock{display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:2000;
-    padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
-    background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-    border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(10,20,40,.08)}
-  html.app-mode .dock button{border:0;background:var(--line);color:var(--ink);height:48px;min-width:48px;border-radius:24px;display:grid;place-items:center;flex:none}
-  html.app-mode .dock .dock-loc{flex:1;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:0 16px;font-weight:800;font-size:16px;background:var(--rain);color:#fff;min-width:0}
+  /* schwebende Leiste, mit Abstand über dem Home-Balken des iPhones */
+  html.app-mode .dock{display:flex;align-items:center;gap:4px;position:fixed;z-index:2000;
+    left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
+    bottom:calc(max(env(safe-area-inset-bottom,0px),10px) + 14px);
+    max-width:560px;margin:0 auto;padding:6px;border-radius:26px;
+    background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+    border:1px solid color-mix(in srgb,var(--line) 70%,transparent);
+    box-shadow:0 10px 30px rgba(10,20,40,.18),0 2px 6px rgba(10,20,40,.08)}
+  html.app-mode .dock button{border:0;background:transparent;color:var(--mute);height:52px;min-width:58px;border-radius:20px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;padding:0 6px;transition:background .15s,color .15s}
+  html.app-mode .dock button small{font-size:10.5px;font-weight:700;letter-spacing:.01em}
+  html.app-mode .dock button:active{background:var(--line);color:var(--ink)}
+  html.app-mode .dock .dock-loc{flex:1;flex-direction:row;justify-content:flex-start;gap:8px;padding:0 16px;font-weight:800;font-size:16px;
+    background:linear-gradient(135deg,var(--rain),color-mix(in srgb,var(--rain) 70%,#6a5cff));color:#fff;min-width:0;border-radius:20px;
+    box-shadow:0 4px 12px color-mix(in srgb,var(--rain) 35%,transparent)}
+  html.app-mode .dock .dock-loc:active{background:var(--rain);color:#fff;filter:brightness(.92)}
   html.app-mode .dock .dock-loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   html.app-mode .dock button.spin svg{animation:spin 1s linear infinite}
-  html.app-mode main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  html.app-mode main{padding-bottom:calc(max(env(safe-area-inset-bottom,0px),10px) + 96px)}
 }
 .dname{line-height:1.15}
 .ddate{display:block;font-size:11px;font-weight:600;color:var(--mute)}
@@ -333,3 +343,5 @@ main.view-hist [data-sec]{display:none!important}
 .axis-pin{position:absolute;top:0;pointer-events:none;overflow:visible}
 .axis-pin.axis-l{left:0}
 .axis-pin.axis-r{right:0}
+
+@media (prefers-reduced-transparency:reduce){html.app-mode .dock{background:var(--card)}}
