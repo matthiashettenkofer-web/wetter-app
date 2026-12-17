@@ -9,6 +9,7 @@ und deren Mittelwert samt Streuung.
 - DWD MOSMIX (statistisch korrigierte Stationsvorhersage, über Bright Sky) als zusätzliche Quelle
 - Amtliche Unwetterwarnungen des DWD für die Gemeinde (über Bright Sky), farbig nach Warnstufe
 - Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
+- Karten vom DWD-GeoServer: Niederschlagsradar mit 2-Stunden-Radarvorhersage (animiert), Satellitenbild (Wolken), Warnkarte, Blitze; Grundkarte TopPlusOpen des BKG, Kartenbibliothek Leaflet (von unpkg.com geladen, mit Integritätsprüfung)
 - Bereich „Wetterdienste erklärt“: Begriffe, alle Quellen im Detail, Rangliste, Warnstufen, kommerzielle Dienste
 - Modelle einzeln oder kombiniert anzeigen (Leiste unter der Überschrift)
 - Daten: [Open-Meteo](https://open-meteo.com/) (kostenlos für nicht-kommerzielle Nutzung, CC BY 4.0), kein API-Schlüssel nötig

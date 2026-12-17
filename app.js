@@ -596,6 +596,7 @@ function render(raw){
   drawWind(d, i0);
   if(dayView === 'strip') renderStrip(d, todayStr); else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
+  mapSetLoc(loc);
 }
 
 /* Kurzfazit in einem Satz */
@@ -1074,6 +1075,8 @@ const CONCEPTS = [
   ['Ensemble', 'Dasselbe Modell wird viele Male gerechnet, jedes Mal mit leicht veränderten Startwerten. Liegen die Läufe eng beieinander, ist die Lage sicher; streuen sie stark, ist sie unsicher. Die Regenwahrscheinlichkeit in dieser App ist der Anteil der Läufe (DWD ICON-EPS und ECMWF-Ensemble, zusammen rund 90), die in der Stunde mindestens 0,1 mm berechnen.'],
   ['MOS / MOSMIX', 'Model Output Statistics: Rohmodelle werden mit jahrelangen Messreihen einer Station verglichen und statistisch korrigiert, z. B. weil ein Modell an einem Ort nachts regelmäßig zu warm ist. MOSMIX ist diese Stationsvorhersage des Deutschen Wetterdienstes. Kommerzielle Anbieter wie Weather Channel, Foreca oder Kachelmann arbeiten nach demselben Prinzip.'],
   ['Gewichtetes Mittel', 'Statt alle Quellen gleich zu zählen, zählen bessere mehr: in den ersten 48 Stunden die fein aufgelösten Regionalmodelle und MOSMIX, danach ECMWF. NOAA GFS zählt nur halb. Abschaltbar in den Einstellungen.'],
+  ['Radar und Nowcasting', 'Ein Wetterradar sendet Mikrowellen aus und misst, wie stark Regentropfen, Schnee oder Hagel sie zurückwerfen. Der DWD betreibt 17 Radare und setzt daraus alle 5 Minuten ein Deutschlandbild zusammen. Das ist eine Messung, keine Vorhersage. Nowcasting schiebt dieses Regenfeld mit seiner Zugrichtung für bis zu 2 Stunden weiter. Das ist für die nächste Stunde oft genauer als jedes Modell, erfasst aber keine Schauer, die erst neu entstehen.'],
+  ['Satellitenbild', 'Der europäische Wettersatellit Meteosat steht in 36 000 km Höhe über dem Äquator und fotografiert Europa alle 15 Minuten. Tagsüber sieht man die Wolken ähnlich wie mit dem Auge, nachts im Infrarot: Dabei erscheinen kalte, hohe Wolkenobergrenzen hell, tiefer Nebel ist kaum zu sehen.'],
   ['Spanne und Einigkeit', 'Die helle Fläche in der Temperaturgrafik reicht vom kältesten bis zum wärmsten Modell. Je breiter, desto unsicherer. Der Abschnitt „Wie einig sind sich die Modelle?“ fasst das pro Tag zusammen.']
 ];
 const DETAILS = {
@@ -1141,7 +1144,7 @@ $('infoBtn').addEventListener('click', openInfo);
 $('infoLink').addEventListener('click', openInfo);
 $('infoLink2').addEventListener('click', openInfo);
 $('setBtn').addEventListener('click', () => { renderModels(); $('weighted').checked = weighted; $('setDlg').showModal(); });
-$('refreshBtn').addEventListener('click', () => load(true));
+$('refreshBtn').addEventListener('click', () => { load(true); refreshMap(); });
 $('showModels').addEventListener('change', () => { store.set('wx.showModels', $('showModels').checked); if(data) render(data); });
 $('favList').addEventListener('click', e => {
   const p = e.target.closest('[data-i]'), dl = e.target.closest('[data-del]');
@@ -1214,7 +1217,319 @@ function showTab(t){
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); });
 showTab(tab);
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') load(); });
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState !== 'visible') return;
+  load();
+  if(mapS.at && Date.now() - mapS.at > 5 * 60e3) refreshMap();
+});
+
+/* ================= Karten (DWD-GeoServer, WMS) =================
+   WMS (Web Map Service): Der DWD-Server rechnet für einen Kartenausschnitt (BBOX), eine Größe
+   und optional eine Zeit (TIME) ein fertiges Bild. Wir holen pro Zeitschritt ein Bild für den
+   sichtbaren Ausschnitt und legen es mit Leaflet über eine Grundkarte des BKG.
+   Ebenen-Namen ändert der DWD gelegentlich, daher gibt es je Karte mehrere Kandidaten:
+   der erste, dessen Probebild lädt, wird genommen. */
+const DWD_WMS = 'https://maps.dwd.de/geoserver/dwd/wms';
+const BKG_WMS = 'https://sgx.geodatenzentrum.de/wms_topplus_open';
+const LEAFLET = {
+  js:  ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',  'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='],
+  css: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=']
+};
+const MAPS = {
+  radar: {
+    name: 'Niederschlag', anim: true, step: 5, past: 24, opacity: .85,
+    cand: ['dwd:Radar_rv_product_1x1km_ger', 'dwd:Niederschlagsradar', 'dwd:RX-Produkt'],
+    fc:   ['dwd:WN-Produkt', 'dwd:FX-Produkt'],   // Radar-Vorhersage (Nowcasting) bis 2 Stunden
+    hint: 'Radarbild des DWD, alle 5 Minuten neu, für die letzten 2 Stunden. Rechts von „jetzt“ folgt die Radar-Vorhersage des DWD (Nowcasting): das aktuelle Regenfeld wird mit seiner Zugrichtung bis zu 2 Stunden fortgeschrieben. Gut für die Frage „Wann kommt der Schauer?“, ungenau bei Gewittern, die neu entstehen.'
+  },
+  sat: {
+    name: 'Wolken', anim: true, step: 15, past: 12, opacity: .8,
+    cand: ['dwd:Satellite_meteosat_1km_euat_rgb_day_hrv_and_night_ir108_3h', 'dwd:Satellite_worldmosaic_3km_world_ir108_3h'],
+    hint: 'Satellitenbild (Meteosat) über den DWD: tagsüber ein Echtfarben-ähnliches Bild, nachts das Infrarotbild. Helle Flächen sind Wolken, je heller im Infrarot, desto höher und kälter die Wolkenobergrenze.'
+  },
+  warn: {
+    name: 'Warnungen', anim: false, opacity: .7,
+    cand: ['dwd:Warnungen_Gemeinden_vereinigt', 'dwd:Warnungen_Gemeinden', 'dwd:Warnungen_Landkreise'],
+    hint: 'Aktuelle amtliche Warnungen des DWD auf Gemeinde-Ebene. Gelb = Stufe 1, Orange = Stufe 2 (markant), Rot = Stufe 3 (Unwetter), Violett = Stufe 4 (extremes Unwetter). Die Details für deinen Ort stehen oben in der Warnbox.'
+  },
+  lightning: {
+    name: 'Blitze', anim: false, opacity: .9, withRadar: true,
+    cand: ['dwd:NCEW_EU'],
+    hint: 'Blitze der letzten Minuten (Blitzortung über den DWD) über dem aktuellen Radarbild. Der DWD stellt Blitze nur für die jüngsten Minuten bereit, daher ohne Zeitleiste.'
+  }
+};
+const mapS = {
+  kind: store.get('wx.map', 'radar'), L: null, map: null, base: null, marker: null,
+  ov: null, layer: {}, frames: [], idx: 0, timer: null, gen: 0, loading: null
+};
+
+function loadLeaflet(){
+  if(window.L) return Promise.resolve(window.L);
+  if(mapS.loading) return mapS.loading;
+  const css = document.createElement('link');
+  Object.assign(css, {rel: 'stylesheet', href: LEAFLET.css[0], integrity: LEAFLET.css[1], crossOrigin: ''});
+  document.head.append(css);
+  mapS.loading = new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    Object.assign(s, {src: LEAFLET.js[0], integrity: LEAFLET.js[1], crossOrigin: '', async: true});
+    s.onload = () => ok(window.L); s.onerror = () => { mapS.loading = null; fail(new Error('Leaflet')); };
+    document.head.append(s);
+  });
+  return mapS.loading;
+}
+
+// URL für ein WMS-Bild des aktuellen Ausschnitts (Web-Mercator, EPSG:3857)
+function wmsUrl(layers, time, size){
+  const m = mapS.map, L = mapS.L;
+  const b = m.getBounds(), p = m.getSize();
+  const sw = L.CRS.EPSG3857.project(b.getSouthWest()), ne = L.CRS.EPSG3857.project(b.getNorthEast());
+  const k = size ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  const w = size || Math.min(2048, Math.round(p.x * k)), h = size || Math.min(2048, Math.round(p.y * k));
+  const q = new URLSearchParams({service: 'WMS', version: '1.3.0', request: 'GetMap', layers, styles: '',
+    crs: 'EPSG:3857', bbox: [sw.x, sw.y, ne.x, ne.y].map(v => v.toFixed(0)).join(','),
+    width: w, height: h, format: 'image/png', transparent: 'true'});
+  if(time) q.set('time', time);
+  return DWD_WMS + '?' + q;
+}
+const imgOk = url => new Promise(ok => { const i = new Image(); i.onload = () => ok(true); i.onerror = () => ok(false); i.src = url; });
+const isoMin = t => new Date(t).toISOString().slice(0, 16) + ':00.000Z';
+const floorStep = (t, step) => Math.floor(t / (step * 60e3)) * step * 60e3;
+
+// Zeitachse aus den Capabilities einer Ebene lesen (braucht CORS beim DWD; klappt das nicht, rechnen wir selbst)
+async function layerTimes(name){
+  const short = name.split(':')[1];
+  try{
+    const r = await fetch(`https://maps.dwd.de/geoserver/dwd/${encodeURIComponent(short)}/ows?service=WMS&version=1.3.0&request=GetCapabilities`, {cache: 'no-store'});
+    if(!r.ok) return null;
+    const xml = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    const dim = [...xml.getElementsByTagName('Dimension')].find(d => d.getAttribute('name')?.toLowerCase() === 'time');
+    return dim ? parseTimeDim(dim.textContent) : null;
+  }catch{ return null; }
+}
+// "a,b,c" oder "start/ende/PT5M" (auch gemischt) → Liste von Zeitpunkten (ms)
+function parseTimeDim(txt){
+  const out = [];
+  for(const part of txt.trim().split(/\s*,\s*/)){
+    const [a, b, per] = part.split('/');
+    if(b && per){
+      const m = /^PT?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(per);
+      const stepMs = m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1e3 : 0;
+      const t0 = Date.parse(a), t1 = Date.parse(b);
+      if(stepMs > 0 && t1 >= t0){ for(let t = Math.max(t0, t1 - stepMs * 60); t <= t1; t += stepMs) out.push(t); }
+    }else if(!isNaN(Date.parse(a))) out.push(Date.parse(a));
+  }
+  return out.length ? out : null;
+}
+
+// Ebene finden, die der Server kennt (Probebild 64×64)
+async function resolveLayer(list, time){
+  for(const name of list){
+    if(await imgOk(wmsUrl(name, time && isoMin(time), 64))) return name;
+  }
+  return null;
+}
+
+async function setupKind(kind){
+  const cfg = MAPS[kind], gen = ++mapS.gen;
+  stopAnim();
+  mapMsg('Lade Karte vom DWD …');
+  mapS.frames = [];
+  let frames = [];
+  if(kind === 'radar' || kind === 'lightning'){
+    const rad = mapS.layer.radar || await findRadar();
+    if(gen !== mapS.gen) return;
+    if(!rad){ return mapFail(); }
+    if(kind === 'lightning'){
+      const lay = mapS.layer.lightning ?? (mapS.layer.lightning = await resolveLayer(cfg.cand) || '');
+      if(gen !== mapS.gen) return;
+      frames = [{layers: lay ? rad.name + ',' + lay : rad.name, time: rad.times.at(-1)}];
+      if(!lay) mapMsg('Blitz-Ebene nicht erreichbar, zeige nur das Radar.', true);
+    }else{
+      frames = rad.times.map(t => ({layers: rad.name, time: t}));
+      const fc = mapS.layer.fc ?? (mapS.layer.fc = await findForecast(rad.times.at(-1)) || false);
+      if(gen !== mapS.gen) return;
+      if(fc) frames.push(...fc.times.map(t => ({layers: fc.name, time: t, fc: true})));
+    }
+  }else{
+    let lay = mapS.layer[kind];
+    if(lay === undefined){
+      lay = mapS.layer[kind] = await resolveLayer(cfg.cand) || null;
+      if(lay && cfg.anim){
+        const ts = await layerTimes(lay);
+        mapS.layer[kind + 'T'] = ts ? ts.slice(-(cfg.past + 1)) : null;
+      }
+    }
+    if(gen !== mapS.gen) return;
+    if(!lay) return mapFail();
+    const ts = mapS.layer[kind + 'T'];
+    frames = ts ? ts.map(t => ({layers: lay, time: t})) : [{layers: lay, time: null}];
+  }
+  mapS.frames = frames; mapS.at = Date.now();
+  mapS.idx = frames.reduce((best, f, i) => f.fc ? best : i, 0);   // jüngstes gemessenes Bild
+  mapS.ov.setOpacity(cfg.opacity);
+  $('mapHint').textContent = cfg.hint;
+  renderLegend2(frames[0]?.layers.split(',')[0]);
+  buildTimeline();
+  showFrame(mapS.idx);
+  preload();
+  if(!$('mapMsg').classList.contains('soft')) mapMsg('');
+}
+
+async function findRadar(){
+  const cfg = MAPS.radar;
+  for(const name of cfg.cand){
+    let times = await layerTimes(name);
+    if(times){
+      times = times.slice(-(cfg.past + 1));
+      if(await imgOk(wmsUrl(name, isoMin(times.at(-1)), 64))) return (mapS.layer.radar = {name, times});
+    }
+    // ohne Capabilities: jüngsten 5-Minuten-Termin suchen (Daten kommen mit ein paar Minuten Verzug)
+    let t = floorStep(Date.now(), cfg.step) - cfg.step * 60e3;
+    for(let k = 0; k < 3; k++, t -= cfg.step * 60e3){
+      if(await imgOk(wmsUrl(name, isoMin(t), 64))){
+        times = Array.from({length: cfg.past + 1}, (_, i) => t - (cfg.past - i) * cfg.step * 60e3);
+        return (mapS.layer.radar = {name, times});
+      }
+    }
+  }
+  return null;
+}
+async function findForecast(last){
+  for(const name of MAPS.radar.fc){
+    let times = await layerTimes(name);
+    if(times) times = times.filter(t => t > last).slice(0, 24);
+    else times = Array.from({length: 24}, (_, i) => last + (i + 1) * 5 * 60e3);
+    if(times.length && await imgOk(wmsUrl(name, isoMin(times[0]), 64))) return {name, times};
+  }
+  return null;
+}
+
+function frameUrl(f){ return wmsUrl(f.layers, f.time && isoMin(f.time)); }
+function showFrame(i){
+  const f = mapS.frames[i]; if(!f) return;
+  mapS.idx = i;
+  mapS.ov.setBounds(mapS.map.getBounds());
+  mapS.ov.setUrl(frameUrl(f));
+  $('mapTime').value = i;
+  $('mapStamp').textContent = f.time ? BERLIN.format(f.time) : 'aktuell';
+  $('mapKind').textContent = !f.time ? '' : f.fc ? 'Vorhersage' : mapS.kind === 'radar' ? 'Radar' : 'Bild';
+  $('mapStamp').classList.toggle('fc', !!f.fc); $('mapKind').classList.toggle('fc', !!f.fc);
+}
+// alle Zeitschritte im Hintergrund laden, damit die Animation flüssig läuft
+function preload(){
+  const gen = mapS.gen, urls = mapS.frames.map(frameUrl);
+  if(urls.length < 2) return;
+  let done = 0;
+  $('mapPlay').disabled = true;
+  urls.forEach(u => imgOk(u).then(() => {
+    if(gen !== mapS.gen) return;
+    done++;
+    $('mapLoad').textContent = done < urls.length ? `${done}/${urls.length}` : '';
+    if(done === urls.length) $('mapPlay').disabled = false;
+  }));
+}
+function buildTimeline(){
+  const n = mapS.frames.length, bar = $('mapBar');
+  bar.hidden = n < 2;
+  $('mapTime').max = Math.max(0, n - 1);
+  const fc0 = mapS.frames.findIndex(f => f.fc);
+  const last = fc0 < 0 ? n - 1 : fc0 - 1;   // jüngstes Messbild
+  bar.style.setProperty('--fc', (last / Math.max(1, n - 1) * 100).toFixed(1) + '%');
+  const rel = t => { const h = (t - mapS.frames[last].time) / 36e5; return (h > 0 ? '+' : '−') + fmt1(Math.abs(h)).replace(',0', '') + ' Std.'; };
+  const t0 = mapS.frames[0]?.time, t1 = mapS.frames[n - 1]?.time;
+  $('mapFrom').textContent = n > 1 && t0 ? rel(t0) : '';
+  $('mapTo').textContent = fc0 >= 0 && t1 ? rel(t1) : '';
+  $('mapNow').textContent = fc0 < 0 ? 'zuletzt' : 'jetzt';
+  $('mapPlay').textContent = '▶'; $('mapPlay').setAttribute('aria-label', 'Abspielen');
+}
+function stopAnim(){
+  clearInterval(mapS.timer); mapS.timer = null;
+  $('mapPlay').textContent = '▶'; $('mapPlay').setAttribute('aria-label', 'Abspielen');
+}
+function toggleAnim(){
+  if(mapS.timer) return stopAnim();
+  $('mapPlay').textContent = '❚❚'; $('mapPlay').setAttribute('aria-label', 'Anhalten');
+  if(mapS.idx >= mapS.frames.length - 1) showFrame(0);
+  mapS.timer = setInterval(() => {
+    const n = mapS.frames.length;
+    // am Ende kurz stehen bleiben, dann von vorn
+    if(mapS.idx >= n - 1){ if(++mapS.hold > 3){ mapS.hold = 0; showFrame(0); } return; }
+    showFrame(mapS.idx + 1);
+  }, 450);
+  mapS.hold = 0;
+}
+function mapMsg(t, soft){
+  const m = $('mapMsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('soft', !!soft);
+}
+function mapFail(){
+  mapS.ov?.setUrl('data:,');
+  $('mapBar').hidden = true;
+  mapMsg('');
+  $('mapMsg').innerHTML = 'Der Kartendienst des DWD antwortet gerade nicht. <a href="https://www.dwd.de/DE/leistungen/radarbild_film/radarbild_film.html" target="_blank" rel="noopener">Karten auf dwd.de</a>';
+  $('mapMsg').hidden = false;
+}
+function renderLegend2(layer){
+  const box = $('mapLegend');
+  if(!layer){ box.hidden = true; return; }
+  box.hidden = false;
+  const u = DWD_WMS + '?' + new URLSearchParams({service: 'WMS', version: '1.3.0', request: 'GetLegendGraphic', format: 'image/png', layer, width: 16, height: 12, legend_options: 'fontAntiAliasing:true;fontSize:11'});
+  box.innerHTML = `<summary>Legende</summary><img alt="Legende der DWD-Karte" loading="lazy" src="${esc(u)}" onerror="this.replaceWith('Legende nicht verfügbar.')">`;
+}
+function darkScheme(){ return matchMedia('(prefers-color-scheme: dark)').matches; }
+function baseAttribution(){
+  return `Grundkarte: © <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html" target="_blank" rel="noopener">BKG</a> (${new Date().getFullYear()}) <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>${darkScheme() ? ', Daten verändert' : ''} · Wetter: © <a href="https://www.dwd.de/" target="_blank" rel="noopener">DWD</a>`;
+}
+
+async function initMap(){
+  if(mapS.map) return;
+  try{ mapS.L = await loadLeaflet(); }
+  catch{ mapMsg('Kartenbibliothek konnte nicht geladen werden (keine Verbindung?).'); return; }
+  const L = mapS.L, loc = curLoc() || DEFAULT_LOC;
+  const m = mapS.map = L.map('map', {zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 11,
+    maxBounds: [[30, -25], [70, 45]], tap: true}).setView([loc.lat, loc.lon], 7);
+  m.attributionControl.setPrefix(false);
+  // Grundkarte TopPlusOpen des BKG (Bundesamt für Kartographie und Geodäsie) mit Orten und Straßen
+  mapS.base = L.tileLayer.wms(BKG_WMS, {layers: 'web_light', format: 'image/png', attribution: baseAttribution(), maxZoom: 11}).addTo(m);
+  mapS.ov = L.imageOverlay('data:,', m.getBounds(), {opacity: .85, interactive: false, className: 'wx-ov'}).addTo(m);
+  mapS.marker = L.circleMarker([loc.lat, loc.lon], {radius: 7, color: '#fff', weight: 3, fillColor: '#e5342b', fillOpacity: 1}).addTo(m);
+  let t;
+  m.on('movestart', () => { clearTimeout(t); });
+  m.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { if(!mapS.frames.length) return; showFrame(mapS.idx); preload(); }, 250); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    m.attributionControl.removeAttribution(mapS.base.getAttribution());
+    mapS.base.options.attribution = baseAttribution();
+    m.attributionControl.addAttribution(mapS.base.options.attribution);
+  });
+  showMap(mapS.kind);
+}
+function showMap(kind){
+  mapS.kind = MAPS[kind] ? kind : 'radar';
+  store.set('wx.map', mapS.kind);
+  document.querySelectorAll('[data-map]').forEach(b => { const on = b.dataset.map === mapS.kind; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  if(mapS.map) setupKind(mapS.kind);
+}
+function mapSetLoc(loc){
+  if(!mapS.map || !loc) return;
+  const ll = [loc.lat, loc.lon];
+  if(!mapS.marker.getLatLng().equals(ll)){ mapS.marker.setLatLng(ll); mapS.map.setView(ll, mapS.map.getZoom()); }
+}
+// Radar regelmäßig auffrischen, solange die Karte sichtbar ist
+function refreshMap(){
+  if(!mapS.map) return;
+  mapS.layer.radar = null; mapS.layer.fc = undefined;
+  delete mapS.layer.sat; delete mapS.layer.satT; delete mapS.layer.warn;
+  setupKind(mapS.kind);
+}
+
+$('mapTabs').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if(b) showMap(b.dataset.map); });
+$('mapPlay').addEventListener('click', toggleAnim);
+$('mapTime').addEventListener('input', e => { stopAnim(); showFrame(+e.target.value); });
+showMap(mapS.kind);
+// Leaflet und Karte erst laden, wenn die Karte ins Bild scrollt (spart Daten)
+if('IntersectionObserver' in window){
+  const io = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)){ io.disconnect(); initMap(); } }, {rootMargin: '300px'});
+  io.observe($('map'));
+}else initMap();
 
 /* ================= Start ================= */
 $('showModels').checked = store.get('wx.showModels', false);
