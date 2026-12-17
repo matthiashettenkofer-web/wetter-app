@@ -21,6 +21,10 @@ und deren Mittelwert samt Streuung.
 - Pollenflug: Gefahrenindex des DWD (heute bis übermorgen, Region automatisch oder wählbar), sonst CAMS-Pollen über Open-Meteo; DWD-Pollenkarte in den Vorhersagekarten
 - UV-Index nach WHO-Stufen: CAMS (Copernicus) für 5 Tage, danach NOAA GFS, über Open-Meteo
 - Drei Ansichten: Vorhersage, Karten (eigener Reiter, Karte füllt den Bildschirm) und Rückblick
+- Aufgeräumte Startseite: Warnung (nur wenn vorhanden), 48 Stunden, 14 Tage und Kacheln „Auf einen Blick“ (Glätte/Schnee, Wind, Pollen, UV nur wenn relevant; Anziehen, Aktivitäten, Details). Antippen öffnet die Vollansicht als Blatt von unten
+- Tag antippen: Stundenverlauf des Tages und Werte der einzelnen Modelle
+- „Mehr“: Modelle & Qualität (Modellauswahl, Einigkeit, Trefferquote, Ortsvergleich), Einstellungen, Wetterdienste erklärt, Teilen, Quellen
+- In den Einstellungen lässt sich jeder Bereich zurück auf die Startseite holen
 - Vom Home-Bildschirm gestartet (App-Modus): Reiterleiste unten (Wetter, Karten, Rückblick, Orte, Mehr), Aktualisieren oben rechts
 - Lange Erklärtexte sind auf zwei Zeilen gekürzt, Antippen zeigt den ganzen Text
 - Karten vom DWD-GeoServer: Niederschlagsradar mit 2-Stunden-Radarvorhersage (animiert), Satellitenbild (Wolken), Warnkarte, Blitze; Grundkarte TopPlusOpen des BKG, Kartenbibliothek Leaflet (von unpkg.com geladen, mit Integritätsprüfung)

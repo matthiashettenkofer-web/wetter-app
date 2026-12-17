@@ -27,9 +27,10 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
   <div class="top">
     <button id="locBtn" class="loc" aria-haspopup="dialog"><svg id="locGps" viewBox="0 0 24 24" width="16" height="16" aria-label="per GPS" hidden><path d="M21 3L3 10.5l7.5 2.9L13.4 21z" fill="currentColor"/></svg><span id="locName">Egmating</span> <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="tools">
-      <button id="infoBtn" class="icon-btn" aria-label="Wetterdienste erklärt"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></svg></button>
+      <button id="infoBtn" hidden class="icon-btn" aria-label="Wetterdienste erklärt"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></svg></button>
       <button id="refreshBtn" class="icon-btn" aria-label="Aktualisieren"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button id="setBtn" class="icon-btn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+      <button id="setBtn" hidden class="icon-btn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+      <button id="moreBtn" class="icon-btn" aria-label="Mehr" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg></button>
     </div>
   </div>
   <div class="now">
@@ -43,7 +44,6 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
   <p id="summary" class="summary"></p>
   <div id="nowcast" class="nowcast" hidden></div>
   <p id="wear" class="wear" hidden></p>
-  <div class="hero-act"><button id="shareBtn" class="share-btn" type="button">Teilen</button></div>
   <div id="stamp" class="stamp"></div>
 </header>
 
@@ -79,6 +79,7 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
   <section class="card" data-sec="hours" aria-labelledby="h48">
     <div class="card-head">
       <h2 id="h48">Nächste 48 Stunden</h2>
+      <button class="more-link" id="hoursMore" type="button">Regen, Wind, UV ›</button>
       <label class="switch" id="modelSwitch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
     </div>
     <div class="tabs" id="tabs" role="tablist">
@@ -140,7 +141,11 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     </div>
     <ol id="days" class="days"></ol>
     <div id="daysStrip" hidden></div>
-    <p class="hint" id="dayHint">Tippe auf einen Tag, um die Werte der einzelnen Modelle zu sehen. Ab Tag 11 nur noch Tendenz: So weit rechnet praktisch nur noch ECMWF.</p>
+    <p class="hint" id="dayHint">Tippe auf einen Tag für Stundenverlauf und Modelle.</p>
+  </section>
+
+  <section data-sec="tiles" class="tiles-sec" aria-label="Auf einen Blick">
+    <div id="tiles" class="tiles"></div>
   </section>
 
   <section class="card" data-sec="winter" aria-labelledby="hwinter">
@@ -178,12 +183,7 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
     <div id="verifyBody"></div>
   </section>
 
-  <footer class="foot">
-    <p><button id="infoLink" class="link-btn">Wetterdienste erklärt: Quellen, Begriffe, Zuverlässigkeit</button></p>
-    <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Warnungen und MOSMIX-Stationsvorhersage: Deutscher Wetterdienst über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>. Pollenflug: Deutscher Wetterdienst (Pollenflug-Gefahrenindex), außerhalb Deutschlands CAMS über Open-Meteo. UV-Index: Copernicus Atmosphere Monitoring Service (CAMS) und NOAA GFS über Open-Meteo. Karten: <a href="https://maps.dwd.de/" target="_blank" rel="noopener">GeoServer des DWD</a> (Geodatenzugangsgesetz/GeoNutzV), Grundkarte TopPlusOpen © BKG (dl-de/by-2-0), Kartenbibliothek <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>. Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
-    <p>Regen-Ansage, Schnee, Glätte, Details und Ortsvergleich: Open-Meteo (Modellmix, in Mitteleuropa ICON-D2/ICON des DWD). Luftqualität: Copernicus CAMS über Open-Meteo. Messwerte für die Trefferquote: DWD-Stationen über Bright Sky.</p>
-    <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
-  </footer>
+  <div id="secEnd"></div>
 </main>
 
 <nav id="dock" class="dock" aria-label="Bereiche">
@@ -191,8 +191,32 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
   <button data-view="maps" aria-label="Karten"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z M9 4v13.5 M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><small>Karten</small></button>
   <button data-view="hist" aria-label="Rückblick"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4.5H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><small>Rückblick</small></button>
   <button data-go="locBtn" aria-haspopup="dialog" aria-label="Orte"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.4" fill="currentColor"/></svg><small>Orte</small></button>
-  <button data-go="setBtn" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg><small>Mehr</small></button>
+  <button data-go="moreBtn" aria-label="Mehr"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg><small>Mehr</small></button>
 </nav>
+
+
+<dialog id="moreDlg" class="sheet">
+  <form method="dialog" class="sheet-head"><h2>Mehr</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <div class="menu">
+    <button type="button" data-more="pro"><b>Modelle &amp; Qualität</b><small>Modelle wählen, Einigkeit, Trefferquote am Ort, Ortsvergleich</small></button>
+    <button type="button" data-more="set"><b>Einstellungen</b><small>Startseite, Wettermodelle, Gewichtung</small></button>
+    <button type="button" data-more="info"><b>Wetterdienste erklärt</b><small>Quellen, Begriffe, Zuverlässigkeit</small></button>
+    <button type="button" id="shareBtn"><b>Teilen</b><small>Aktuelles Wetter als Text senden</small></button>
+  </div>
+  <details class="sources"><summary>Quellen und Lizenzen</summary>
+  <div class="foot">
+    <p><button id="infoLink" class="link-btn">Wetterdienste erklärt: Quellen, Begriffe, Zuverlässigkeit</button></p>
+    <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Warnungen und MOSMIX-Stationsvorhersage: Deutscher Wetterdienst über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>. Pollenflug: Deutscher Wetterdienst (Pollenflug-Gefahrenindex), außerhalb Deutschlands CAMS über Open-Meteo. UV-Index: Copernicus Atmosphere Monitoring Service (CAMS) und NOAA GFS über Open-Meteo. Karten: <a href="https://maps.dwd.de/" target="_blank" rel="noopener">GeoServer des DWD</a> (Geodatenzugangsgesetz/GeoNutzV), Grundkarte TopPlusOpen © BKG (dl-de/by-2-0), Kartenbibliothek <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>. Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
+    <p>Regen-Ansage, Schnee, Glätte, Details und Ortsvergleich: Open-Meteo (Modellmix, in Mitteleuropa ICON-D2/ICON des DWD). Luftqualität: Copernicus CAMS über Open-Meteo. Messwerte für die Trefferquote: DWD-Stationen über Bright Sky.</p>
+    <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
+  </div>
+  </details>
+</dialog>
+
+<dialog id="sheetDlg" class="sheet sec-sheet">
+  <form method="dialog" class="sheet-head"><h2 id="sheetTitle"></h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
+  <div id="sheetBody"></div>
+</dialog>
 
 <dialog id="locDlg" class="sheet">
   <form method="dialog" class="sheet-head"><h2>Orte</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
@@ -204,8 +228,8 @@ if(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode
 
 <dialog id="setDlg" class="sheet">
   <form method="dialog" class="sheet-head"><h2>Einstellungen</h2><button class="icon-btn dark" aria-label="Schließen">✕</button></form>
-  <h3 class="set-h">Reihenfolge der Bereiche</h3>
-  <p class="hint" style="margin-top:0">Mit den Pfeilen verschieben, mit dem Häkchen ein- oder ausblenden.</p>
+  <h3 class="set-h">Startseite</h3>
+  <p class="hint" style="margin-top:0">Mit Häkchen steht der Bereich auf der Startseite, die Pfeile ändern die Reihenfolge. Ohne Häkchen erreichst du ihn über die Kacheln oder über „Mehr“.</p>
   <ul id="orderList" class="order-list"></ul>
   <button id="orderReset" class="link-btn" type="button">Standard-Reihenfolge</button>
   <h3 class="set-h">Wettermodelle</h3>

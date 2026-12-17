@@ -496,3 +496,78 @@ html.v-maps .top .tools,html.v-hist .top .tools{order:2}
   html.app-mode .dock button:active{background:var(--line)}
   html.app-mode.v-maps .map{height:calc(100dvh - 385px - env(safe-area-inset-bottom,0px));min-height:280px}
 }
+
+/* =====================================================================
+   Aufgeräumte Startseite: Kacheln, Blätter von unten, Mehr-Menü
+   ===================================================================== */
+main .sec-off{display:none!important}
+.sec-off{display:revert}
+#sheetBody .sec-off{display:block!important}
+#sheetBody nav.sec-off{display:flex!important}
+.warn:has(> .warn-ok:only-child){display:none}
+.hero #wear{display:none!important}
+/* 48 Stunden auf der Startseite: nur Temperatur und Regen */
+main [data-sec=hours] :is(#tabs,#modelSwitch,#legend,.hint){display:none!important}
+main [data-sec=hours] .card-head{flex-wrap:nowrap}
+.more-link{border:0;background:var(--soft);color:var(--rain);font-weight:700;font-size:13px;border-radius:999px;padding:6px 12px;min-height:32px;white-space:nowrap;margin-left:auto}
+#sheetBody .more-link{display:none}
+
+/* Kacheln */
+.tiles-sec{margin:0 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tiles.odd .tile:last-child{grid-column:1/-1}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:0;background:var(--card);border-radius:20px;padding:12px 14px 13px;
+  min-height:92px;box-shadow:0 1px 1px rgba(10,20,40,.04),0 6px 24px rgba(10,20,40,.05);border:1px solid light-dark(transparent,rgba(255,255,255,.05));position:relative}
+.tile:active{transform:scale(.98)}
+.tile::after{content:"";position:absolute;right:14px;top:16px;width:6px;height:6px;border-right:2px solid var(--mute);border-top:2px solid var(--mute);transform:rotate(45deg);opacity:.5}
+.tile-l{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.tile-l i{width:8px;height:8px;border-radius:50%}
+.tile b{font-size:16px;font-weight:800;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tile small{font-size:12px;color:var(--mute);font-weight:600;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* Blätter (Dialoge) gleiten von unten herein */
+.sheet{max-height:88vh;overflow:auto}
+@media (max-width:640px){
+  .sheet{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:26px 26px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));max-height:90vh;
+    animation:sheetUp .28s cubic-bezier(.2,.8,.2,1)}
+  .sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 10px}
+}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-head{position:sticky;top:-16px;z-index:3;background:var(--card);padding:6px 0 8px;margin:-6px 0 8px}
+#sheetBody .card{box-shadow:none;border:0;padding:0;margin:0 0 22px;background:none;border-radius:0}
+#sheetBody.single .card-head h2{display:none}
+#sheetBody.single .card-head:not(:has(> :not(h2))){display:none}
+#sheetBody .chart-wrap,#sheetBody .pin-host,#sheetBody .strip{margin-left:-16px;margin-right:-16px}
+#sheetBody .pin-host>.chart-wrap{margin:0}
+#sheetBody .chips{margin:0 -16px 16px;padding:2px 16px 4px}
+#sheetBody .chip{box-shadow:none;background:var(--soft)}
+#sheetBody .chip.on{background:var(--ink)}
+#sheetBody .hint{font-size:12.5px}
+
+/* Tag im Detail */
+.ds-head{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+.ds-head svg{width:52px;height:52px;flex:none}
+.ds-head b{display:block;font-size:22px;font-weight:800}
+.ds-head span{color:var(--mute);font-weight:600;font-size:14px}
+.ds-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ds-table th{font-size:11.5px;color:var(--mute);font-weight:700;text-align:left;padding:4px 6px}
+.ds-table td{padding:3px 6px;border-top:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.ds-table td:first-child{font-weight:700;color:var(--mute)}
+.ds-ic svg{width:28px;height:28px;display:block}
+.ds-t{font-weight:800;font-size:15px}
+.ds-p.wet{color:var(--rain);font-weight:700}
+.ds-table small{display:block;font-size:11px;color:var(--mute);font-weight:600}
+
+/* Anziehen */
+.wear-list{margin:0;padding:0 0 0 18px;font-size:16px;font-weight:600;line-height:1.6}
+
+/* Mehr-Menü */
+.menu{display:grid;gap:8px;margin-bottom:14px}
+.menu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:var(--soft);border-radius:16px;padding:12px 14px;min-height:56px;position:relative}
+.menu button::after{content:"";position:absolute;right:16px;top:50%;width:7px;height:7px;border-right:2px solid var(--mute);border-top:2px solid var(--mute);transform:translateY(-50%) rotate(45deg)}
+.menu b{font-size:16px;font-weight:800}
+.menu small{font-size:12.5px;color:var(--mute);font-weight:600;padding-right:22px}
+.sources summary{cursor:pointer;font-weight:700;color:var(--rain);min-height:40px;display:flex;align-items:center}
+.sources .foot{padding:4px 0}
+#sheetBody .hint.clamp{display:block;-webkit-line-clamp:unset;cursor:auto}
+#sheetBody .hint.clamp::after{content:none}
