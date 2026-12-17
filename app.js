@@ -43,6 +43,13 @@ let dayView = store.get('wx.dayView', 'list');   // 'list' oder 'strip' (Verlauf
 let alerts = null;   // {key, at, list, loc, error}
 
 const $ = id => document.getElementById(id);
+// Netzabrufe mit Zeitlimit: nach dem Aufwachen der App hängen alte Verbindungen auf dem iPhone sonst endlos
+const fetch = (url, opt = {}) => {
+  if(opt.signal) return window.fetch(url, opt);
+  const c = new AbortController(), t = setTimeout(() => c.abort(), opt.timeout || 15000);
+  return window.fetch(url, {...opt, signal: c.signal}).finally(() => clearTimeout(t));
+};
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Zeitüberschreitung')), ms))]);
 const TILES = {};   // Kacheln „Auf einen Blick“: key → {label, value, sub, col, …}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0 = v => v == null ? '–' : Math.round(v);
@@ -442,11 +449,23 @@ function renderWarn(){
   }).join('');
 }
 
-async function load(force = false){
+let loadRun = null, loadAgain = false, retryT = 0;
+function load(force = false){
+  // läuft schon ein Abruf, nicht parallel starten, sondern danach einmal nachholen
+  if(loadRun){ if(force) loadAgain = true; return loadRun; }
+  loadRun = loadNow(force).finally(() => { loadRun = null; if(loadAgain){ loadAgain = false; load(true); } });
+  return loadRun;
+}
+let lastLoad = 0;
+async function loadNow(force = false){
   if(cur === -1 && (force || !gpsLoc || Date.now() - (gpsLoc.at || 0) > GPS_MIN * 60e3)){
-    try{ await locate(); }
-    catch{
-      if(!gpsLoc){ cur = 0; store.set('wx.cur', 0); $('stamp').textContent = 'Standort nicht freigegeben, zeige ' + favs[0].name; }
+    if(gpsLoc){
+      // bekannten Standort sofort zeigen, GPS im Hintergrund prüfen; nur bei echtem Ortswechsel neu laden
+      const old = gpsLoc;
+      withTimeout(locate(), 10000).then(g => { if(cur === -1 && (g.lat !== old.lat || g.lon !== old.lon)) setTimeout(() => load(), 0); }).catch(() => {});
+    }else{
+      try{ await withTimeout(locate(), 10000); }
+      catch{ cur = 0; store.set('wx.cur', 0); $('stamp').textContent = 'Standort nicht freigegeben, zeige ' + favs[0].name; }
     }
   }
   const loc = curLoc();
@@ -479,10 +498,13 @@ async function load(force = false){
     merged.uv = uvSeries(await uvP, merged.times, merged.days);
     pruneCache();
     store.set(key, merged);
+    lastLoad = Date.now();
     render(merged);
   }catch(e){
     if(!cached) showError('Vorhersage konnte nicht geladen werden. Bitte Internetverbindung prüfen.');
     else $('stamp').textContent = stampText(cached) + ' · offline, zeige letzten Stand';
+    // nach dem Aufwachen ist das Netz oft noch nicht bereit: in 5 Sekunden noch einmal versuchen
+    clearTimeout(retryT); retryT = setTimeout(() => load(), 5000);
   }finally{
     $('refreshBtn').classList.remove('spin');
   }
@@ -1185,7 +1207,7 @@ function renderStrip(d, todayStr){
     </button>`;
   }).join('');
   // Kurve über alle Tage
-  const W = colW * list.length, H = 150, yTop = 14, yBot = 104, yPb = 146, yPt = 112;
+  const W = colW * list.length, H = 114, yTop = 14, yBot = 104;
   const ts = HS.map(h => h.t).filter(v => v != null);
   let lo = Math.min(...ts), hi = Math.max(...ts);
   if(!isFinite(lo)){ lo = 0; hi = 10; }
@@ -1201,10 +1223,6 @@ function renderStrip(d, todayStr){
   for(let v = Math.ceil(lo / g) * g; v <= hi; v += g) ticks.push(v);
   ticks.forEach(v => o += `<line x1="0" y1="${yT(v)}" x2="${W}" y2="${yT(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.4"' : 'stroke-dasharray="4 5"'}/>`);
   for(let c = 1; c < list.length; c++) o += `<line x1="${c * colW}" y1="0" x2="${c * colW}" y2="${H}" stroke="${line}"/>`;
-  // Regenwahrscheinlichkeit als Fläche unten
-  const pr = HS.map((h, k) => [x(iA + k), yPb - (rainP(d, iA + k, h) ?? 0) * (yPb - yPt)]);
-  o += `<path d="M${pr[0][0]},${yPb} L${pr.map(q => q.join(',')).join(' L')} L${pr[pr.length - 1][0]},${yPb}Z" fill="var(--rain)" opacity=".22"/>`;
-  o += `<path d="M${pr.map(q => q.join(',')).join(' L')}" fill="none" stroke="var(--rain)" stroke-width="1.5" opacity=".8"/>`;
   // Temperatur
   let path = '', pen = false;
   HS.forEach((h, k) => { if(h.t != null){ path += (pen ? ' L' : ' M') + `${x(iA + k).toFixed(1)},${yT(h.t).toFixed(1)}`; pen = true; } else pen = false; });
@@ -1224,7 +1242,7 @@ function renderStrip(d, todayStr){
   const openItem = list.find(x => x.date === open);
   const axis = `<div class="saxis" aria-hidden="true">${ticks.map(v => `<span style="top:${yT(v).toFixed(1)}px">${v}°</span>`).join('')}</div>`;
   el.innerHTML = `<div class="strip scroll"><div class="sin" style="width:${W}px"><div class="scols">${cols}</div>${axis}
-    <svg class="schart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturverlauf und Regenwahrscheinlichkeit der nächsten Tage">${o}</svg></div></div>
+    <svg class="schart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturverlauf der nächsten Tage">${o}</svg></div></div>
     ${openItem ? dayDetail(d, openItem.j, openItem.s) : ''}`;
   el.querySelector('.strip').scrollLeft = prev;
   setProbe(el.querySelector('.schart'), HS.map((_, k) => x(iA + k)), k => { const h = HS[k], t = d.times[iA + k], pr = rainP(d, iA + k, h);
@@ -1408,7 +1426,7 @@ function showDayView(v){
   $('daysStrip').toggleAttribute('hidden', dayView !== 'strip');
   $('daysRS').toggleAttribute('hidden', dayView !== 'strip');
   $('dayHint').textContent = dayView === 'strip'
-    ? 'Je Tag: Symbol für Tag und Nacht, Höchst | Tiefst, Regenwahrscheinlichkeit, Menge. Kurve = Temperatur, blaue Fläche = Regenwahrscheinlichkeit, graue Streifen = Nacht. Darunter je Stunde Niederschlag (Balken, Linie = Wahrscheinlichkeit) und Sonnenschein in Minuten, mit Tagessummen. Alles wischt gemeinsam. Tippe auf einen Tag für Stundenverlauf und Modelle.'
+    ? 'Je Tag: Symbol für Tag und Nacht, Höchst | Tiefst, Regenwahrscheinlichkeit, Menge. Kurve = Temperatur, graue Streifen = Nacht. Darunter je Stunde Niederschlag (Balken, Linie = Wahrscheinlichkeit) und Sonnenschein in Minuten, mit Tagessummen. Alles wischt gemeinsam. Tippe auf einen Tag für Stundenverlauf und Modelle.'
     : 'Tippe auf einen Tag für Stundenverlauf und Modelle.';
   if(data) render(data);
 }
@@ -1450,11 +1468,19 @@ function showTab(t){
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); });
 showTab(tab);
-document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState !== 'visible') return;
+// App wieder im Vordergrund (iPhone: aus dem App-Umschalter oder nach dem Entsperren)
+let lastWake = 0;
+function wake(){
+  if(document.visibilityState !== 'visible' || Date.now() - lastWake < 2000) return;
+  lastWake = Date.now();
   load();
+  loadExtra(); loadPollen();
   if(mapS.at && Date.now() - mapS.at > 5 * 60e3) refreshMap();
-});
+}
+document.addEventListener('visibilitychange', wake);
+addEventListener('pageshow', e => { if(e.persisted) wake(); });
+addEventListener('focus', wake);
+addEventListener('online', () => { lastWake = 0; wake(); });
 
 /* ================= Karten (DWD-GeoServer, WMS) =================
    WMS (Web Map Service): Der DWD-Server rechnet für einen Kartenausschnitt (BBOX), eine Größe
@@ -3200,7 +3226,7 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 31;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 32;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 $('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`;
 
 /* ================= Start ================= */
@@ -3217,26 +3243,30 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
 /* ---------- Feste Achsen: Skalenbeschriftung bleibt beim seitlichen Wischen stehen ---------- */
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
-  const pin = svg => {
-    const wrap = svg.parentElement;
-    let host = wrap.parentElement;
-    if(!host.classList.contains('pin-host')){
-      host = document.createElement('div'); host.className = 'pin-host';
-      wrap.before(host); host.append(wrap);
-    }
-    host.querySelectorAll('.axis-pin').forEach(e => e.remove());
+  // Phase 1: nur lesen (Maße), Phase 2: nur schreiben – sonst rechnet der Browser bei jeder Grafik das Layout neu
+  const measure = svg => {
     const vb = svg.viewBox.baseVal, W = vb?.width, H = vb?.height;
     const labels = [...svg.querySelectorAll('text.yax')];
-    if(!W || !H || !labels.length || svg.getBoundingClientRect().width <= 0) return;
-    const s = svg.getBoundingClientRect().width / W;      // Pixel je SVG-Einheit
-    const pad = parseFloat(getComputedStyle(wrap).paddingLeft) || 0;
+    if(!W || !H || !labels.length) return {svg, skip: true};
+    const sw = svg.getBoundingClientRect().width;
+    if(sw <= 0) return {svg, skip: true};
+    const wrap = svg.parentElement;
+    return {svg, W, H, s: sw / W, pad: parseFloat(getComputedStyle(wrap).paddingLeft) || 0,
+      bg: getComputedStyle(wrap.closest('.card') || document.body).backgroundColor || 'transparent',
+      labels: labels.map(t => ({t, b: t.getBBox()}))};
+  };
+  const apply = m => {
+    const {svg} = m, wrap = svg.parentElement;
+    let host = wrap.parentElement;
+    if(!host.classList.contains('pin-host')){ host = document.createElement('div'); host.className = 'pin-host'; wrap.before(host); host.append(wrap); }
+    host.querySelectorAll('.axis-pin').forEach(e => e.remove());
+    if(m.skip) return host;
+    const {W, H, s, pad, bg} = m;
     const groups = {l: [], r: []};
-    labels.forEach(t => groups[t.getBBox().x + t.getBBox().width / 2 < W / 2 ? 'l' : 'r'].push(t));
-    const bg = getComputedStyle(host.closest('.card') || document.body).backgroundColor || 'transparent';
+    m.labels.forEach(L => groups[L.b.x + L.b.width / 2 < W / 2 ? 'l' : 'r'].push(L));
     const make = (side, list) => {
       if(!list.length) return;
-      const boxes = list.map(t => t.getBBox());
-      const x0 = Math.min(...boxes.map(b => b.x)) - 4, x1 = Math.max(...boxes.map(b => b.x + b.width)) + 4;
+      const x0 = Math.min(...list.map(L => L.b.x)) - 4, x1 = Math.max(...list.map(L => L.b.x + L.b.width)) + 4;
       const o = document.createElementNS(NS, 'svg');
       o.setAttribute('class', `axis-pin axis-${side}`);
       o.setAttribute('aria-hidden', 'true');
@@ -3246,21 +3276,23 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
       const fade = 10 / s, gid = `pf${side}${Math.random().toString(36).slice(2, 7)}`;
       const gx = side === 'l' ? `x1="0" x2="1"` : `x1="1" x2="0"`;
       o.innerHTML = `<defs><linearGradient id="${gid}" ${gx}><stop offset="0" stop-color="${bg}"/><stop offset="${Math.max(0, 1 - fade / uw)}" stop-color="${bg}" stop-opacity=".92"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient></defs>`
-        + `<rect x="${ux}" y="0" width="${uw}" height="${H}" fill="url(#${gid})"/>` + list.map(t => t.outerHTML).join('');
+        + `<rect x="${ux}" y="0" width="${uw}" height="${H}" fill="url(#${gid})"/>` + list.map(L => L.t.outerHTML).join('');
       host.append(o);
     };
     make('l', groups.l); make('r', groups.r);
-    update(host);
+    return host;
   };
-  const update = host => {
-    const wrap = host.querySelector('.chart-wrap'); if(!wrap) return;
-    const max = wrap.scrollWidth - wrap.clientWidth;
-    const l = host.querySelector('.axis-l'), r = host.querySelector('.axis-r');
-    if(l) l.style.visibility = max > 1 && wrap.scrollLeft > 2 ? 'visible' : 'hidden';
-    if(r) r.style.visibility = max > 1 && wrap.scrollLeft < max - 2 ? 'visible' : 'hidden';
-  };
+  const readSc = host => { const wrap = host?.querySelector('.chart-wrap'); return wrap ? {host, max: wrap.scrollWidth - wrap.clientWidth, sl: wrap.scrollLeft} : null; };
+  const writeSc = r => { if(!r) return;
+    const l = r.host.querySelector('.axis-l'), rr = r.host.querySelector('.axis-r');
+    if(l) l.style.visibility = r.max > 1 && r.sl > 2 ? 'visible' : 'hidden';
+    if(rr) rr.style.visibility = r.max > 1 && r.sl < r.max - 2 ? 'visible' : 'hidden'; };
+  const update = host => writeSc(readSc(host));
   const queue = new Set(); let raf = 0;
-  const later = svg => { queue.add(svg); if(!raf) raf = requestAnimationFrame(() => { raf = 0; queue.forEach(pin); queue.clear(); }); };
+  const later = svg => { queue.add(svg); if(!raf) raf = requestAnimationFrame(() => {
+    raf = 0; const ms = [...queue].map(measure); queue.clear();
+    const hosts = ms.map(apply); hosts.map(readSc).forEach(writeSc);
+  }); };
   document.querySelectorAll('.chart-wrap > svg').forEach(svg => {
     new MutationObserver(() => later(svg)).observe(svg, {childList: true});
     svg.parentElement.addEventListener('scroll', () => update(svg.parentElement.parentElement), {passive: true});
@@ -3274,10 +3306,10 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
   let pend = false;
   const run = () => {
     pend = false;
-    document.querySelectorAll('main .card .hint').forEach(h => {
-      if(!h.classList.contains('clamp') && h.textContent.length > 120) h.classList.add('clamp');
-      if(h.classList.contains('clamp') && !h.classList.contains('open') && h.offsetParent) h.classList.toggle('more', h.scrollHeight > h.clientHeight + 2);
-    });
+    const hs = [...document.querySelectorAll('main .card .hint')];
+    hs.forEach(h => { if(!h.classList.contains('clamp') && h.textContent.length > 120) h.classList.add('clamp'); });
+    const res = hs.filter(h => h.classList.contains('clamp') && !h.classList.contains('open') && h.offsetParent).map(h => [h, h.scrollHeight > h.clientHeight + 2]);
+    res.forEach(([h, more]) => { if(h.classList.contains('more') !== more) h.classList.toggle('more', more); });
   };
   const sched = () => { if(!pend){ pend = true; requestAnimationFrame(run); } };
   window.clampHints = sched;
