@@ -6,6 +6,7 @@ und deren Mittelwert samt Streuung.
 
 - Aktueller Ort per GPS (Ortsname über BigDataCloud bzw. OpenStreetMap Nominatim), dazu gespeicherte Orte
 - Eigene Niederschlagsgrafik: Menge und Wahrscheinlichkeit aus den Ensembles von DWD ICON-EPS und ECMWF
+- DWD MOSMIX (statistisch korrigierte Stationsvorhersage, über Bright Sky) als zusätzliche Quelle
 - Amtliche Unwetterwarnungen des DWD für die Gemeinde (über Bright Sky), farbig nach Warnstufe
 - Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
 - Modelle einzeln oder kombiniert anzeigen (Leiste unter der Überschrift)

@@ -2,6 +2,7 @@
 {
 /* ================= Konfiguration ================= */
 const MODELS = [
+  {id:'dwd_mosmix',               name:'DWD MOSMIX',    note:'Stationsvorhersage des DWD, statistisch an Messwerten korrigiert', c:'#0f9d58', on:true, w:[2, 1.5], src:'mosmix'},
   {id:'dwd_icon_seamless',        name:'DWD ICON',      note:'Deutscher Wetterdienst, bis 2 km fein',      c:'#e4572e', on:true,  w:[2, 1]},
   {id:'ecmwf_ifs',                name:'ECMWF',         note:'Europäisches Zentrum, 9 km, gilt als bestes Globalmodell', c:'#2f80ed', on:true, w:[1, 2]},
   {id:'meteoswiss_icon_seamless', name:'MeteoSwiss',    note:'Schweiz, sehr fein im Alpenraum, ca. 5 Tage', c:'#d6336c', on:true, w:[2, 1]},
@@ -33,7 +34,8 @@ let cur = store.get('wx.cur', navigator.geolocation ? -1 : 0);
 if(cur >= favs.length) cur = 0;
 let gpsLoc = store.get('wx.gps', null);
 let sel = store.get('wx.sel', null);   // null = alle Modelle, sonst Liste der angezeigten Modelle
-let modelOn = store.get('wx.models', Object.fromEntries(MODELS.map(m => [m.id, m.on])));
+// gespeicherte Auswahl mit Standardwerten ergänzen (neue Modelle sind sonst unsichtbar aus)
+let modelOn = {...Object.fromEntries(MODELS.map(m => [m.id, m.on])), ...store.get('wx.models', {})};
 let weighted = store.get('wx.weighted', true);
 let data = null;
 let alerts = null;   // {key, at, list, loc, error}
@@ -64,6 +66,8 @@ function cond(code){
   if(code === 80) return {t:'Leichte Schauer', k:'shower'};
   if(code === 81 || code === 82) return {t:'Regenschauer', k:'shower'};
   if(code === 85 || code === 86) return {t:'Schneeschauer', k:'snow'};
+  if(code === 68 || code === 69) return {t:'Schneeregen', k:'sleet'};
+  if(code === 96 || code === 99) return {t:'Gewitter mit Hagel', k:'storm'};
   if(code >= 95) return {t:'Gewitter', k:'storm'};
   return {t:'Bewölkt', k:'cloud'};
 }
@@ -205,6 +209,79 @@ function locate(){
   });
 }
 
+/* DWD MOSMIX über Bright Sky: stündliche Stationsvorhersage */
+async function fetchMosmix(loc){
+  const now = new Date(); now.setMinutes(0, 0, 0);
+  const end = new Date(now.getTime() + 10 * 86400e3);
+  const u = new URL('https://api.brightsky.dev/weather');
+  u.search = new URLSearchParams({lat: loc.lat, lon: loc.lon, date: now.toISOString(), last_date: end.toISOString(), max_dist: 50000});
+  const r = await fetch(u);
+  if(!r.ok) throw new Error('MOSMIX: HTTP ' + r.status);
+  const j = await r.json();
+  if(!j.weather?.length) throw new Error('MOSMIX: keine Station in der Nähe');
+  return j;
+}
+/* Bright-Sky-Antwort in dasselbe Format wie Open-Meteo bringen */
+function mosmixToOM(j, off, times, days){
+  const fc = new Set((j.sources || []).filter(x => x.observation_type === 'forecast').map(x => x.id));
+  const byKey = new Map();
+  j.weather.forEach(w => {
+    if(fc.size && !fc.has(w.source_id)) return;   // nur Vorhersage, keine Messwerte
+    byKey.set(new Date(Date.parse(w.timestamp) + off * 1000).toISOString().slice(0, 16), w);
+  });
+  const rec = times.map(t => byKey.get(t) || null);
+  const f = fn => rec.map(w => w ? fn(w) : null);
+  const code = w => {
+    const pr = w.precipitation ?? 0, c = w.condition;
+    if(c === 'thunderstorm') return 95;
+    if(c === 'hail') return 96;
+    if(c === 'snow') return pr >= 1 ? 73 : 71;
+    if(c === 'sleet') return 68;
+    if(c === 'rain') return pr >= 4 ? 65 : pr >= 1 ? 63 : 61;
+    if(c === 'fog') return 45;
+    const cc = w.cloud_cover;
+    return cc == null ? null : cc < 12 ? 0 : cc < 40 ? 1 : cc < 75 ? 2 : 3;
+  };
+  const hourly = {
+    time: times,
+    temperature_2m: f(w => w.temperature),
+    apparent_temperature: times.map(() => null),
+    precipitation: f(w => w.precipitation),
+    snowfall: f(w => w.condition === 'snow' ? (w.precipitation ?? 0) * 0.7 : 0),
+    weather_code: f(code),
+    cloud_cover: f(w => w.cloud_cover),
+    wind_speed_10m: f(w => w.wind_speed),
+    wind_gusts_10m: f(w => w.wind_gust_speed),
+    wind_direction_10m: f(w => w.wind_direction),
+    relative_humidity_2m: f(w => w.relative_humidity),
+    is_day: f(w => /-night$/.test(w.icon || '') ? 0 : /-day$/.test(w.icon || '') ? 1 : null),
+    precipitation_probability: f(w => w.precipitation_probability)
+  };
+  // Tageswerte aus den Stundenwerten
+  const daily = {time: days};
+  const agg = (day, v, fn) => { const a = vals(times.map((t, i) => t.startsWith(day) ? hourly[v][i] : null)); return a.length >= 12 ? fn(a) : null; };
+  daily.temperature_2m_max = days.map(dd => agg(dd, 'temperature_2m', a => Math.max(...a)));
+  daily.temperature_2m_min = days.map(dd => agg(dd, 'temperature_2m', a => Math.min(...a)));
+  daily.precipitation_sum = days.map(dd => agg(dd, 'precipitation', a => a.reduce((x, y) => x + y, 0)));
+  daily.wind_gusts_10m_max = days.map(dd => agg(dd, 'wind_gusts_10m', a => Math.max(...a)));
+  daily.sunshine_duration = days.map(dd => { const a = vals(rec.map((w, i) => times[i].startsWith(dd) && w ? w.sunshine : null)); return a.length >= 12 ? a.reduce((x, y) => x + y, 0) * 60 : null; });
+  daily.weather_code = days.map((dd, j) => {
+    const cs = vals(times.map((t, i) => t.startsWith(dd) ? hourly.weather_code[i] : null));
+    if(cs.length < 12) return null;
+    const sum = daily.precipitation_sum[j] ?? 0;
+    if(cs.some(c => c >= 95)) return cs.includes(96) ? 96 : 95;
+    if(cs.some(c => c === 71 || c === 73) && sum >= 0.5) return sum >= 5 ? 73 : 71;
+    if(sum >= 10) return 65; if(sum >= 2) return 63; if(sum >= 0.5) return 61;
+    const cc = mean(vals(times.map((t, i) => t.startsWith(dd) && +t.slice(11, 13) >= 8 && +t.slice(11, 13) <= 16 ? hourly.cloud_cover[i] : null)));
+    return cc == null ? 3 : cc < 12 ? 0 : cc < 40 ? 1 : cc < 75 ? 2 : 3;
+  });
+  daily.sunrise = days.map(() => null);
+  daily.sunset = days.map(() => null);
+  const st = (j.sources || []).find(x => fc.has(x.id)) || j.sources?.[0];
+  const nice = n => String(n || '').toLowerCase().replace(/(^|[\s\-\/(])(\p{L})/gu, (m, p1, c) => p1 + c.toUpperCase());
+  return {hourly, daily, station: st ? {name: nice(st.station_name), dist: Math.round((st.distance || 0) / 1000)} : null};
+}
+
 async function fetchEns(loc, id){
   const u = new URL('https://ensemble-api.open-meteo.com/v1/ensemble');
   u.search = new URLSearchParams({latitude: loc.lat, longitude: loc.lon, hourly: 'precipitation', models: id, timezone: 'auto', forecast_days: 10});
@@ -343,10 +420,10 @@ async function load(force = false){
   $('refreshBtn').classList.add('spin');
   try{
     const ensP = Promise.allSettled(ENS_MODELS.map(id => fetchEns(loc, id)));
-    const res = await Promise.allSettled(models.map(m => fetchModel(loc, m.id)));
+    const res = await Promise.allSettled(models.map(m => m.src === 'mosmix' ? fetchMosmix(loc) : fetchModel(loc, m.id)));
     const ok = [];
-    res.forEach((r, i) => { if(r.status === 'fulfilled' && r.value?.hourly?.time) ok.push({m: models[i], d: r.value}); });
-    if(!ok.length) throw new Error('Keine Daten');
+    res.forEach((r, i) => { if(r.status === 'fulfilled' && (r.value?.hourly?.time || r.value?.weather)) ok.push({m: models[i], d: r.value}); });
+    if(!ok.some(o => o.d.hourly?.time)) throw new Error('Keine Daten');
     const merged = merge(ok);
     merged.at = Date.now();
     merged.sig = sig;
@@ -366,10 +443,13 @@ async function load(force = false){
 
 /* Mehrere Modell-Antworten zu einer Zeitachse zusammenführen */
 function merge(ok){
-  const base = ok.reduce((a, b) => b.d.hourly.time.length > a.d.hourly.time.length ? b : a);
+  const om = ok.filter(o => o.d.hourly?.time);
+  const base = om.reduce((a, b) => b.d.hourly.time.length > a.d.hourly.time.length ? b : a);
   const times = base.d.hourly.time;
   const days = base.d.daily.time;
   const off = base.d.utc_offset_seconds || 0;
+  let mos = null;
+  ok.forEach(o => { if(o.m.src === 'mosmix'){ o.d = mosmixToOM(o.d, off, times, days); mos = {prob: o.d.hourly.precipitation_probability.map(v => v == null ? null : v / 100), station: o.d.station}; } });
   const pick = (d, block, varName, t, arr) => {
     const src = d[block];
     if(!src || !src[varName]) return arr.map(() => null);
@@ -381,7 +461,7 @@ function merge(ok){
   DAILY.split(',').forEach(v => D[v] = ok.map(o => pick(o.d, 'daily', v, null, days)));
   return {
     models: ok.map(o => o.m.id),
-    off, times, days, H, D,
+    off, times, days, H, D, mos,
     elevation: base.d.elevation
   };
 }
@@ -396,7 +476,9 @@ function viewOf(d){
 }
 /* Niederschlagsrisiko einer Stunde: Ensemble, wenn alle Modelle angezeigt werden, sonst Anteil der gewählten Modelle */
 const useEns = d => d.ens && !d.filtered;
-const rainP = (d, i, s) => useEns(d) && d.ens.prob[i] != null ? d.ens.prob[i] : s.agree;
+const onlyMos = d => d.mos && d.models.length === 1 && d.models[0] === 'dwd_mosmix';
+const rainP = (d, i, s) => useEns(d) && d.ens.prob[i] != null ? d.ens.prob[i]
+  : onlyMos(d) && d.mos.prob[i] != null ? d.mos.prob[i] : s.agree;
 
 /* Zusammenfassung pro Stunde über alle Modelle */
 function hourStats(d, i){
@@ -663,6 +745,12 @@ function drawRain(d, i0){
     o += `<path d="M${pts[0][0]},${yPrBot} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${yPrBot}Z" fill="var(--rain)" opacity=".16"/>`;
     o += `<path d="M${pts.map(p => p.join(',')).join(' L')}" fill="none" stroke="var(--rain)" stroke-width="2.6" stroke-linejoin="round"/>`;
   }
+  if(d.mos && d.models.includes('dwd_mosmix')){
+    const mp = S.map((_, k) => { const v = d.mos.prob[i0 + k]; return v == null ? null : `${x(k)},${yPr(v)}`; });
+    let path = '', pen = false;
+    mp.forEach(pt => { if(pt){ path += (pen ? ' L' : ' M') + pt; pen = true; } else pen = false; });
+    if(path) o += `<path d="${path}" fill="none" stroke="#0f9d58" stroke-width="2.2" stroke-dasharray="5 4"/>`;
+  }
   S.forEach((s, k) => { if(k % 3 === 0 && s.pr != null && s.pr >= .05) o += `<text x="${x(k)}" y="${yPr(s.pr) - 7}" text-anchor="middle" font-size="12" font-weight="800" fill="var(--rain)">${Math.round(s.pr * 100)}</text>`; });
   // Menge
   o += `<line x1="${padL - step/2}" y1="${yMmBot}" x2="${W - padR + step/2}" y2="${yMmBot}" stroke="${line}"/>`;
@@ -688,9 +776,10 @@ function drawRain(d, i0){
   $('rainHead').innerHTML = `
     <div><b>${fmt1(sum)} mm</b><span>${snow ? 'Niederschlag (teils Schnee)' : 'Niederschlag'} in 24 h${perSum.length > 1 && Math.max(...perSum) >= 0.1 ? ` · Modelle ${fmt1(Math.min(...perSum))}–${fmt1(Math.max(...perSum))} mm` : ''}</span></div>
     <div><b>${Math.round(maxP * 100)} %</b><span>${maxP >= .05 ? `Regenrisiko, Höchstwert ${d.times[i0 + best].slice(0, 10) !== d.times[i0].slice(0, 10) ? 'morgen ' : ''}gegen ${+hh(d.times[i0 + best])} Uhr` : 'Regenrisiko in 24 h'}</span></div>`;
-  $('rainHint').textContent = useEns(d)
+  const mosTxt = d.mos && d.models.includes('dwd_mosmix') ? ` Grün gestrichelt: Regenwahrscheinlichkeit laut DWD MOSMIX${d.mos.station ? ` (Station ${d.mos.station.name}, ${d.mos.station.dist} km entfernt)` : ''}.` : '';
+  $('rainHint').textContent = (useEns(d)
     ? `Wahrscheinlichkeit = Anteil von ${d.ens.n} Ensemble-Läufen (DWD ICON-EPS und ECMWF-Ensemble), die in der Stunde mindestens 0,1 mm berechnen. Ein Ensemble rechnet dasselbe Modell vielfach mit leicht veränderten Startwerten.`
-    : `Wahrscheinlichkeit = Anteil der ${d.models.length > 1 ? d.models.length + ' gewählten Modelle' : 'gewählten Modelle'}, die mindestens 0,1 mm berechnen.${d.models.length === 1 ? ' Bei nur einem Modell gibt es nur 0 % oder 100 %.' : ''}${d.filtered ? ' Für die Ensemble-Wahrscheinlichkeit oben „Alle“ wählen.' : ''}`;
+    : `Wahrscheinlichkeit = Anteil der ${d.models.length > 1 ? d.models.length + ' gewählten Modelle' : 'gewählten Modelle'}, die mindestens 0,1 mm berechnen.${d.models.length === 1 ? ' Bei nur einem Modell gibt es nur 0 % oder 100 %.' : ''}${d.filtered ? ' Für die Ensemble-Wahrscheinlichkeit oben „Alle“ wählen.' : ''}`) + mosTxt;
 }
 
 /* ----- Wind-Diagramm ----- */
@@ -895,7 +984,7 @@ async function search(q){
 /* ================= Einstellungen ================= */
 const wTxt = w => String(w).replace('.', ',') + '×';
 function renderModels(){
-  $('modelList').innerHTML = MODELS.map(m => `<li><label><input type="checkbox" data-m="${m.id}" ${modelOn[m.id] ? 'checked' : ''}><span class="dot" style="background:${m.c}"></span><span>${esc(m.name)}<small>${esc(m.note)} · Gewicht ${wTxt(m.w[0])} / ${wTxt(m.w[1])}</small></span></label></li>`).join('');
+  $('modelList').innerHTML = MODELS.map(m => `<li><label><input type="checkbox" data-m="${m.id}" ${modelOn[m.id] ? 'checked' : ''}><span class="dot" style="background:${m.c}"></span><span>${esc(m.name)}<small>${esc(m.note)}${m.src === 'mosmix' && data?.mos?.station ? ` · Station ${esc(data.mos.station.name)} (${data.mos.station.dist} km)` : ''} · Gewicht ${wTxt(m.w[0])} / ${wTxt(m.w[1])}</small></span></label></li>`).join('');
 }
 
 /* ================= Events ================= */
