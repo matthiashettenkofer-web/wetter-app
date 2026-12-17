@@ -345,3 +345,8 @@ main.view-hist [data-sec]{display:none!important}
 .axis-pin.axis-r{right:0}
 
 @media (prefers-reduced-transparency:reduce){html.app-mode .dock{background:var(--card)}}
+
+/* ---------- 14-Tage-Grafik: Temperaturskala bleibt links stehen ---------- */
+.saxis{position:sticky;left:16px;width:0;height:0;z-index:2}
+.saxis span{position:absolute;left:0;transform:translateY(calc(-50% + 2px));font-size:11px;font-weight:700;color:var(--mute);
+  background:color-mix(in srgb,var(--card) 85%,transparent);padding:0 4px;border-radius:6px;line-height:16px;white-space:nowrap;pointer-events:none}

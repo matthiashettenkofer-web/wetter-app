@@ -1107,7 +1107,10 @@ function renderStrip(d, todayStr){
   const line = css.getPropertyValue('--line').trim() || '#ddd';
   let o = '';
   HS.forEach((h, k) => { if(!h.day) o += `<rect x="${k * perH}" y="0" width="${perH + .3}" height="${H}" fill="var(--night)"/>`; });
-  [.25, .5, .75].forEach(f => o += `<line x1="0" y1="${yTop + (yBot - yTop) * f}" x2="${W}" y2="${yTop + (yBot - yTop) * f}" stroke="${line}" stroke-dasharray="4 5"/>`);
+  // Hilfslinien bei runden Temperaturen; die Beschriftung steht links fest (siehe saxis unten)
+  const g = hi - lo > 24 ? 10 : hi - lo > 10 ? 5 : 2, ticks = [];
+  for(let v = Math.ceil(lo / g) * g; v <= hi; v += g) ticks.push(v);
+  ticks.forEach(v => o += `<line x1="0" y1="${yT(v)}" x2="${W}" y2="${yT(v)}" stroke="${line}" ${v === 0 ? 'stroke-width="1.4"' : 'stroke-dasharray="4 5"'}/>`);
   for(let c = 1; c < list.length; c++) o += `<line x1="${c * colW}" y1="0" x2="${c * colW}" y2="${H}" stroke="${line}"/>`;
   // Regenwahrscheinlichkeit als Fläche unten
   const pr = HS.map((h, k) => [x(iA + k), yPb - (rainP(d, iA + k, h) ?? 0) * (yPb - yPt)]);
@@ -1130,8 +1133,9 @@ function renderStrip(d, todayStr){
   const el = $('daysStrip');
   const prev = el.querySelector('.strip')?.scrollLeft || 0;
   const openItem = list.find(x => x.date === open);
-  el.innerHTML = `<div class="strip scroll"><div class="scols" style="width:${W}px">${cols}</div>
-    <svg class="schart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturverlauf und Regenwahrscheinlichkeit der nächsten Tage">${o}</svg></div>
+  const axis = `<div class="saxis" aria-hidden="true">${ticks.map(v => `<span style="top:${yT(v).toFixed(1)}px">${v}°</span>`).join('')}</div>`;
+  el.innerHTML = `<div class="strip scroll"><div class="sin" style="width:${W}px"><div class="scols">${cols}</div>${axis}
+    <svg class="schart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturverlauf und Regenwahrscheinlichkeit der nächsten Tage">${o}</svg></div></div>
     ${openItem ? dayDetail(d, openItem.j, openItem.s) : ''}`;
   el.querySelector('.strip').scrollLeft = prev;
 }
