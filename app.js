@@ -725,6 +725,44 @@ function renderLegend(d){
   el.innerHTML = d.models.map(id => { const m = MODELS.find(x => x.id === id); return `<span><i style="background:${m.c}"></i>${esc(m.name)}</span>`; }).join('');
 }
 
+/* ----- Tagesleiste über den 48-Stunden-Grafiken -----
+   Liegt im Bereich y < 0 der Grafik (viewBox beginnt bei -DAYROW), damit alle übrigen Koordinaten bleiben.
+   Die Beschriftung des Tages am linken Rand bleibt beim Wischen stehen. */
+const DAYROW = 30;
+function setDayRow(svg, o, d, i0, N, x, step){
+  const vb = svg.getAttribute('viewBox').split(' ').map(Number), W = vb[2], H = vb[3];
+  const today = d.times[d._i0 ?? i0].slice(0, 10);
+  const segs = []; let a = 0;
+  for(let k = 1; k <= N; k++) if(k === N || hh(d.times[i0 + k]) === '00'){ segs.push([a, k - 1]); a = k; }
+  let row = '';
+  const info = segs.map(([a, b], n) => {
+    const ds = d.times[i0 + a].slice(0, 10), dn = dayName(ds, today);
+    const long = `${dn === 'Heute' || dn === 'Morgen' ? dn + ', ' + WD[dateOf(ds).getDay()] : dn} ${dayShort(ds)}`;
+    const x0 = Math.max(0, x(a) - step / 2) + 2, x1 = Math.min(W, x(b) + step / 2) - 2;
+    const wl = long.length * 7.4 + 8, ws = dn.length * 7.6 + 8;   // geschätzte Textbreite
+    const label = x1 - x0 - 16 >= wl ? long : x1 - x0 - 12 >= ws ? dn : '';
+    row += `<rect x="${x0}" y="${-DAYROW + 3}" width="${x1 - x0}" height="22" rx="11" fill="${dn === 'Heute' ? 'color-mix(in srgb,var(--rain) 16%,transparent)' : 'var(--soft)'}"/>`;
+    if(label) row += `<text class="dlab" x="${x0 + 10}" y="${-DAYROW + 18.5}" font-size="12.5" font-weight="800" fill="currentColor">${label}</text>`;
+    return label ? {x0, x1, w: label === long ? wl : ws} : null;
+  });
+  svg.setAttribute('viewBox', `0 ${-DAYROW} ${W} ${H + DAYROW}`);
+  svg.style.height = (H + DAYROW) + 'px';
+  svg.innerHTML = row + o;
+  const labs = svg.querySelectorAll('text.dlab');
+  svg._days = info.filter(Boolean).map((v, n) => ({...v, el: labs[n]}));
+  stickDays(svg);
+}
+// Tagesbeschriftung am linken Rand festhalten (nur Attribut schreiben, kein Layout lesen außer scrollLeft)
+function stickDays(svg){
+  const wrap = svg.parentElement; if(!svg._days || !wrap) return;
+  const sl = wrap.scrollLeft - (svg._padL ??= parseFloat(getComputedStyle(wrap).paddingLeft) || 0);
+  for(const g of svg._days){
+    const xx = Math.min(Math.max(g.x0 + 10, sl + 10), g.x1 - g.w - 2);
+    if(g.last !== xx){ g.el.setAttribute('x', xx); g.last = xx; }
+  }
+}
+document.addEventListener('scroll', e => { const svg = e.target.firstElementChild; if(svg?._days) stickDays(svg); }, {capture: true, passive: true});
+
 /* ----- 48-Stunden-Diagramm ----- */
 function drawHours(d, i0){
   const svg = $('hourChart');
@@ -755,7 +793,7 @@ function drawHours(d, i0){
   S.forEach((s, k) => {
     const t = d.times[i0 + k], mid = hh(t) === '00';
     if(mid) o += `<line x1="${x(k) - step/2}" y1="${yLbl + 8}" x2="${x(k) - step/2}" y2="${H}" stroke="${line}" stroke-width="1.5"/>`;
-    o += `<text x="${x(k)}" y="${yLbl}" text-anchor="middle" font-size="13" font-weight="${k === 0 || mid ? 800 : 600}" fill="${k === 0 || mid ? 'currentColor' : mute}">${k === 0 ? 'Jetzt' : mid ? WD[dateOf(t).getDay()] : hh(t)}</text>`;
+    o += `<text x="${x(k)}" y="${yLbl}" text-anchor="middle" font-size="13" font-weight="${k === 0 || mid ? 800 : 600}" fill="${k === 0 || mid ? 'currentColor' : mute}">${k === 0 ? 'Jetzt' : hh(t)}</text>`;
   });
   // Spanne der Modelle, dezent
   const band = S.map((s, k) => s.tmax == null ? null : [x(k), yT(s.tmax), yT(s.tmin)]).filter(Boolean);
@@ -816,7 +854,7 @@ function drawHours(d, i0){
     }
     if(s.pr != null && s.pr >= .1) o += `<text x="${x(k)}" y="${yPr}" text-anchor="middle" font-size="11" font-weight="${s.pr >= .5 ? 800 : 600}" fill="${s.pr >= .5 ? 'var(--rain)' : mute}">${Math.round(s.pr * 100)} %</text>`;
   });
-  svg.innerHTML = o;
+  setDayRow(svg, o, d, i0, N, x, step);
   setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k];
     return {t: tWhen(d.times[i0 + k]), rows: [['Temperatur', r0(s.t) + '°', tCol(s.t)], ['Modelle', s.tmin != null ? `${r0(s.tmin)}° bis ${r0(s.tmax)}°` : '–'], ['Gefühlt', r0(s.feel) + '°'], ['Wetter', cond(s.code).t],
       ['Regen', `${s.pr != null ? Math.round(s.pr * 100) + ' %' : '–'}${(s.p ?? 0) >= .05 ? ' · ' + fmt1(s.p) + ' mm' : ''}`, 'var(--rain)'], ['Wind / Böen', s.wind != null ? `${r0(s.wind)} / ${r0(s.gust)} km/h` : '–']]}; });
@@ -844,7 +882,6 @@ function drawRain(d, i0){
   S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
   for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00'){
     o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
-    o += `<text x="${x(k) - step/2 + 5}" y="14" font-size="12" font-weight="800" fill="${mute}">${WD[dateOf(d.times[i0 + k]).getDay()]}</text>`;
   }
   // Wahrscheinlichkeit: Hilfslinien 50 % / 100 %
   [0, .5, 1].forEach(v => {
@@ -876,7 +913,7 @@ function drawRain(d, i0){
     if(s.p >= 0.2 && k % 2 === 0) o += `<text x="${x(k)}" y="${Math.min(yMmBot - h, yMm(s.pmax)) - 5}" text-anchor="middle" font-size="11" font-weight="800" fill="${col}">${fmt1(s.p)}</text>`;
   });
   S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
-  svg.innerHTML = o;
+  setDayRow(svg, o, d, i0, N, x, step);
   setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k], mp = d.mos?.prob?.[i0 + k];
     return {t: tWhen(d.times[i0 + k]), rows: [['Regenrisiko', s.pr != null ? Math.round(s.pr * 100) + ' %' : '–', 'var(--rain)'], d.mos && d.models.includes('dwd_mosmix') && mp != null ? ['DWD MOSMIX', Math.round(mp * 100) + ' %', '#0f9d58'] : null,
       ['Menge', (s.p ?? 0) >= .05 ? fmt1(s.p) + ' mm' : '–'], ['Max. Modell', (s.pmax ?? 0) >= .05 ? fmt1(s.pmax) + ' mm' : '–'], (s.snow ?? 0) > .05 ? ['Schnee', fmt1(s.snow) + ' cm', 'var(--snow)'] : null]}; });
@@ -932,7 +969,6 @@ function drawWind(d, i0){
   S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
   for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00'){
     o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
-    o += `<text x="${x(k) - step/2 + 5}" y="${yTop - 6}" font-size="12" font-weight="800" fill="${mute}">${WD[dateOf(d.times[i0 + k]).getDay()]}</text>`;
   }
   // Zeiträume mit amtlicher Windwarnung als farbiges Band oben
   const wa = (alerts?.list || []).filter(isWind);
@@ -969,7 +1005,7 @@ function drawWind(d, i0){
     o += `<text x="${x(k)}" y="${yArrow + 24}" text-anchor="middle" font-size="11" font-weight="700" fill="${mute}">${compass(s.dir)} ${r0(s.wind)}</text>`;
   }});
   S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
-  svg.innerHTML = o;
+  setDayRow(svg, o, d, i0, N, x, step);
   setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k]; return {t: tWhen(d.times[i0 + k]), rows: [['Mittelwind', s.wind != null ? r0(s.wind) + ' km/h' : '–'], ['Böen', s.gust != null ? r0(s.gust) + ' km/h' : '–', '#e5342b'], ['Richtung', s.dir != null ? compass(s.dir) : '–']]}; });
 
   // Kennzahlen
@@ -1014,7 +1050,6 @@ function drawUV(d, i0){
   V.forEach((v, k) => { if(!(v > 0.05)) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
   for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00'){
     o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
-    o += `<text x="${x(k) - step/2 + 5}" y="${yTop - 14}" font-size="12" font-weight="800" fill="${mute}">${WD[dateOf(d.times[i0 + k]).getDay()]}</text>`;
   }
   [3, 6, 8, 11].filter(v => v < vMax).forEach(v => {
     const c = uvCat(v);
@@ -1030,7 +1065,7 @@ function drawUV(d, i0){
     if(v >= 0.5 && (peak || k % 2 === 0)) o += `<text x="${x(k)}" y="${y(v) - 5}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${c.n}</text>`;
   });
   V.forEach((_, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
-  svg.innerHTML = o;
+  setDayRow(svg, o, d, i0, N, x, step);
   setProbe(svg, V.map((_, k) => x(k)), k => { const v = V[k], c = v == null ? null : uvCat(v); return {t: tWhen(d.times[i0 + k]), rows: [['UV-Index', c ? `${fmt1(v)} (${c.t})` : '–', c?.c]]}; });
 
   // Kennzahlen: heute und morgen
@@ -3282,7 +3317,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 36;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 37;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
@@ -3307,13 +3342,13 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
   const NS = 'http://www.w3.org/2000/svg';
   // Phase 1: nur lesen (Maße), Phase 2: nur schreiben – sonst rechnet der Browser bei jeder Grafik das Layout neu
   const measure = svg => {
-    const vb = svg.viewBox.baseVal, W = vb?.width, H = vb?.height;
+    const vb = svg.viewBox.baseVal, W = vb?.width, H = vb?.height, Y = vb?.y || 0;
     const labels = [...svg.querySelectorAll('text.yax')];
     if(!W || !H || !labels.length) return {svg, skip: true};
     const sw = svg.getBoundingClientRect().width;
     if(sw <= 0) return {svg, skip: true};
     const wrap = svg.parentElement;
-    return {svg, W, H, s: sw / W, pad: parseFloat(getComputedStyle(wrap).paddingLeft) || 0,
+    return {svg, W, H, Y, s: sw / W, pad: parseFloat(getComputedStyle(wrap).paddingLeft) || 0,
       bg: getComputedStyle(wrap.closest('.card') || document.body).backgroundColor || 'transparent',
       labels: labels.map(t => ({t, b: t.getBBox()}))};
   };
@@ -3323,7 +3358,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
     if(!host.classList.contains('pin-host')){ host = document.createElement('div'); host.className = 'pin-host'; wrap.before(host); host.append(wrap); }
     host.querySelectorAll('.axis-pin').forEach(e => e.remove());
     if(m.skip) return host;
-    const {W, H, s, pad, bg} = m;
+    const {W, H, Y, s, pad, bg} = m;
     const groups = {l: [], r: []};
     m.labels.forEach(L => groups[L.b.x + L.b.width / 2 < W / 2 ? 'l' : 'r'].push(L));
     const make = (side, list) => {
@@ -3333,12 +3368,12 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
       o.setAttribute('class', `axis-pin axis-${side}`);
       o.setAttribute('aria-hidden', 'true');
       const ux = side === 'l' ? -pad / s : x0, uw = side === 'l' ? x1 + pad / s : W - x0 + pad / s;
-      o.setAttribute('viewBox', `${ux} 0 ${uw} ${H}`);
+      o.setAttribute('viewBox', `${ux} ${Y} ${uw} ${H}`);
       o.setAttribute('width', uw * s); o.setAttribute('height', H * s);
       const fade = 10 / s, gid = `pf${side}${Math.random().toString(36).slice(2, 7)}`;
       const gx = side === 'l' ? `x1="0" x2="1"` : `x1="1" x2="0"`;
       o.innerHTML = `<defs><linearGradient id="${gid}" ${gx}><stop offset="0" stop-color="${bg}"/><stop offset="${Math.max(0, 1 - fade / uw)}" stop-color="${bg}" stop-opacity=".92"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient></defs>`
-        + `<rect x="${ux}" y="0" width="${uw}" height="${H}" fill="url(#${gid})"/>` + list.map(L => L.t.outerHTML).join('');
+        + `<rect x="${ux}" y="${Math.max(Y, 0)}" width="${uw}" height="${H + Math.min(Y, 0)}" fill="url(#${gid})"/>` + list.map(L => L.t.outerHTML).join('');
       host.append(o);
     };
     make('l', groups.l); make('r', groups.r);
