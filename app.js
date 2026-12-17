@@ -39,7 +39,7 @@ let sel = store.get('wx.sel', null);   // null = alle Modelle, sonst Liste der a
 let modelOn = {...Object.fromEntries(MODELS.map(m => [m.id, m.on])), ...store.get('wx.models', {})};
 let weighted = store.get('wx.weighted', true);
 let data = null;
-let dayView = store.get('wx.dayView', 'list');   // 'list', 'strip' oder 'rs' (Regen & Sonne)
+let dayView = store.get('wx.dayView', 'list');   // 'list' oder 'strip' (Verlauf mit Regen und Sonne)
 let alerts = null;   // {key, at, list, loc, error}
 
 const $ = id => document.getElementById(id);
@@ -643,7 +643,7 @@ function render(raw){
   drawRain(d, i0);
   drawWind(d, i0);
   drawUV(d, i0);
-  if(dayView === 'strip') renderStrip(d, todayStr); else if(dayView === 'rs') renderRS(d, todayStr); else renderDays(d, todayStr, nowS.t);
+  if(dayView === 'strip'){ renderStrip(d, todayStr); renderRS(d, todayStr); } else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
   mapSetLoc(loc);
   loadPollen();
@@ -1079,11 +1079,11 @@ function renderDays(d, todayStr, nowT){
 function renderRS(d, todayStr){
   const t0 = d.times.findIndex(t => t.startsWith(todayStr)); if(t0 < 0) return;
   const i0 = wxView?.i0 ?? t0;
-  const N = Math.min(7 * 24, d.times.length - t0), nD = Math.ceil(N / 24);
+  const N = d.times.length - t0, nD = Math.ceil(N / 24);
   const S = []; for(let k = 0; k < N; k++){ const s = hourStats(d, t0 + k); S.push({...s, pr: rainP(d, t0 + k, s)}); }
   const css = getComputedStyle(document.documentElement);
   const mute = css.getPropertyValue('--mute').trim() || '#667', line = css.getPropertyValue('--line').trim() || '#ddd';
-  const pxh = 6, padL = 30, padR = 34, W = padL + padR + N * pxh;
+  const pxh = 108 / 24, padL = 0, padR = 0, W = N * pxh;   // wie die Tagesspalten im Verlauf
   const x = k => padL + k * pxh, xd = j => padL + j * 24 * pxh;
   const SUN = '#f5a800';
   const days = []; for(let j = 0; j < nD; j++){ const dd = d.times[t0 + j * 24]?.slice(0, 10); const jj = d.days.indexOf(dd); days.push({dd, jj, s: jj >= 0 ? dayStats(d, jj) : null}); }
@@ -1092,16 +1092,14 @@ function renderRS(d, todayStr){
   const past = (y0, y1) => i0 > t0 ? `<rect x="${padL}" y="${y0}" width="${(i0 - t0) * pxh}" height="${y1 - y0}" fill="var(--card)" opacity=".55"/>` : '';
   // --- Niederschlag ---
   {
-    const H = 208, yT = 38, yB = 150, svg = $('rsRain');
+    const H = 178, yT = 10, yB = 120, svg = $('rsRain');
     const pMax = Math.max(1, Math.ceil(Math.max(...S.map(s => s.p ?? 0)) * 2) / 2);
     const yMm = v => yB - Math.min(v, pMax) / pMax * (yB - yT), yPr = v => yB - v * (yB - yT);
     let o = '';
-    days.forEach((dy, j) => { const dt = dateOf(dy.dd);
-      o += `<text x="${xd(j) + 12 * pxh}" y="16" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)">${dy.dd === todayStr ? 'Heute' : WD[dt.getDay()]}</text><text x="${xd(j) + 12 * pxh}" y="29" text-anchor="middle" font-size="10.5" font-weight="600" fill="${mute}">${dt.getDate()}.${dt.getMonth() + 1}.</text>`; });
     [0, .5, 1].forEach(f => { const v = pMax * f, y = yMm(v);
       o += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${line}" ${f ? 'stroke-dasharray="2 4"' : ''}/>`;
-      o += `<text class="yax" x="${padL - 5}" y="${y + 4}" text-anchor="end" font-size="10" font-weight="700" fill="var(--rain)">${fmt1(v).replace(',0', '')}</text>`;
-      o += `<text class="yax" x="${W - padR + 5}" y="${y + 4}" font-size="10" font-weight="700" fill="${mute}">${f * 100}%</text>`; });
+      o += `<text class="yax" x="3" y="${y - 3}" font-size="10" font-weight="700" fill="var(--rain)">${fmt1(v).replace(',0', '')}${f === 1 ? ' mm' : ''}</text>`;
+      o += `<text class="yax" x="${W - 3}" y="${y - 3}" text-anchor="end" font-size="10" font-weight="700" fill="${mute}">${f * 100}%</text>`; });
     o += dayLines(H - 4);
     S.forEach((s, k) => { const v = s.p ?? 0; if(v < 0.05) return; const h = Math.max(1.5, yB - yMm(v));
       o += `<rect x="${x(k) + .4}" y="${yB - h}" width="${pxh - .8}" height="${h}" fill="${(s.snow ?? 0) > 0.05 ? 'var(--snow)' : 'var(--rain)'}"/>`; });
@@ -1122,14 +1120,14 @@ function renderRS(d, todayStr){
   }
   // --- Sonnenschein ---
   {
-    const H = 176, yT = 12, yB = 112, svg = $('rsSun');
+    const H = 172, yT = 14, yB = 112, svg = $('rsSun');
     const yM = v => yB - Math.min(v, 60) / 60 * (yB - yT);
     let o = '';
     // Nacht grau hinterlegen
     S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k)}" y="${yT}" width="${pxh + .3}" height="${yB - yT}" fill="var(--night)"/>`; });
     [0, 30, 60].forEach(v => { const y = yM(v);
       o += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${line}" ${v ? 'stroke-dasharray="2 4"' : ''}/>`;
-      o += `<text class="yax" x="${padL - 5}" y="${y + 4}" text-anchor="end" font-size="10" font-weight="700" fill="${SUN}">${v}</text>`; });
+      o += `<text class="yax" x="3" y="${y - 3}" font-size="10" font-weight="700" fill="${SUN}">${v}${v === 60 ? ' min' : ''}</text>`; });
     o += dayLines(H - 4);
     S.forEach((s, k) => { const m = (s.sun ?? 0) / 60; if(m < 1) return; const h = yB - yM(m);
       o += `<rect x="${x(k) + .4}" y="${yB - h}" width="${pxh - .8}" height="${h}" rx="1" fill="${SUN}"/>`; });
@@ -1148,9 +1146,9 @@ function renderRS(d, todayStr){
 // beide Grafiken wischen gemeinsam
 {
   let lock = false;
-  const ws = () => [...document.querySelectorAll('#daysRS .rs-wrap')];
-  document.getElementById('daysRS').addEventListener('scroll', e => {
-    if(lock || !e.target.classList?.contains('rs-wrap')) return;
+  const ws = () => [...document.querySelectorAll('#daysStrip .strip, #daysRS .rs-wrap')];
+  document.querySelector('[data-sec="days"]').addEventListener('scroll', e => {
+    if(lock || !(e.target.classList?.contains('rs-wrap') || e.target.classList?.contains('strip'))) return;
     lock = true; ws().forEach(w => { if(w !== e.target) w.scrollLeft = e.target.scrollLeft; }); requestAnimationFrame(() => { lock = false; });
   }, true);
 }
@@ -1403,16 +1401,14 @@ $('modelList').addEventListener('change', e => {
 $('weighted').addEventListener('change', e => { weighted = e.target.checked; store.set('wx.weighted', weighted); });
 $('setDlg').addEventListener('close', () => load());
 function showDayView(v){
-  dayView = ['strip', 'rs'].includes(v) ? v : 'list';
+  dayView = ['strip', 'rs'].includes(v) ? 'strip' : 'list';
   store.set('wx.dayView', dayView);
   document.querySelectorAll('[data-dview]').forEach(b => { const on = b.dataset.dview === dayView; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('days').toggleAttribute('hidden', dayView !== 'list');
   $('daysStrip').toggleAttribute('hidden', dayView !== 'strip');
-  $('daysRS').toggleAttribute('hidden', dayView !== 'rs');
-  $('dayHint').textContent = dayView === 'rs'
-    ? 'Je Spalte ein Tag, je Balken eine Stunde (Mittel der Modelle). Unter den Tagen: Tagessumme und Regenwahrscheinlichkeit bzw. Sonnenstunden und Sonnenauf- und -untergang. Grau: Nacht. Antippen zeigt die Werte der Stunde, beide Grafiken wischen gemeinsam.'
-    : dayView === 'strip'
-    ? 'Je Tag: Symbol für Tag und Nacht, Höchst | Tiefst, Regenwahrscheinlichkeit, Menge. Kurve = Temperatur, blaue Fläche = Regenwahrscheinlichkeit, graue Streifen = Nacht. Tippe auf einen Tag für Stundenverlauf und Modelle.'
+  $('daysRS').toggleAttribute('hidden', dayView !== 'strip');
+  $('dayHint').textContent = dayView === 'strip'
+    ? 'Je Tag: Symbol für Tag und Nacht, Höchst | Tiefst, Regenwahrscheinlichkeit, Menge. Kurve = Temperatur, blaue Fläche = Regenwahrscheinlichkeit, graue Streifen = Nacht. Darunter je Stunde Niederschlag (Balken, Linie = Wahrscheinlichkeit) und Sonnenschein in Minuten, mit Tagessummen. Alles wischt gemeinsam. Tippe auf einen Tag für Stundenverlauf und Modelle.'
     : 'Tippe auf einen Tag für Stundenverlauf und Modelle.';
   if(data) render(data);
 }
@@ -3204,7 +3200,7 @@ $('moreDlg').addEventListener('click', e => {
   else if(b.dataset.more === 'info') $('infoBtn').click();
 });
 
-const APP_VER = 30;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 31;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 $('appVer').textContent = `Version ${APP_VER} · ${document.documentElement.classList.contains('ios-app') ? 'iPhone-App' : document.documentElement.classList.contains('app-mode') ? 'App' : 'Browser'}`;
 
 /* ================= Start ================= */

@@ -24,7 +24,7 @@ und deren Mittelwert samt Streuung.
 - Kompakter Kopf; beim Scrollen bleibt oben eine schmale Leiste mit Symbol, Temperatur und Ort stehen (Antippen: nach oben)
 - Aufgeräumte Startseite: Warnung (nur wenn vorhanden), 48 Stunden (mit Reitern Temperatur/Niederschlag/Wind/UV und Einzelmodellen), 14 Tage und Kacheln „Auf einen Blick“ (Glätte/Schnee, Wind, Pollen, UV nur wenn relevant; Anziehen, Aktivitäten, Details). Antippen öffnet die Vollansicht als Blatt von unten
 - Tag antippen: Stundenverlauf des Tages und Werte der einzelnen Modelle
-- Nächste Tage, Ansicht „Regen & Sonne“: 7 Tage mit Niederschlag je Stunde (Balken) und Wahrscheinlichkeit (Linie), Sonnenschein in Minuten je Stunde, darunter Tagessummen, Sonnenstunden, Sonnenauf- und -untergang
+- Nächste Tage, Ansicht „Verlauf“: unter den Tagesspalten (gleicher Maßstab, wischt mit) je Stunde Niederschlag je Stunde (Balken) und Wahrscheinlichkeit (Linie), Sonnenschein in Minuten je Stunde, darunter Tagessummen, Sonnenstunden, Sonnenauf- und -untergang
 - „Mehr“: Modelle & Qualität (Modellauswahl, Einigkeit, Trefferquote, Ortsvergleich), Einstellungen, Wetterdienste erklärt, Teilen, Quellen
 - In den Einstellungen lässt sich jeder Bereich zurück auf die Startseite holen
 - Vom Home-Bildschirm gestartet (App-Modus): Reiterleiste unten (Wetter, Karten, Rückblick, Orte, Mehr), Aktualisieren oben rechts

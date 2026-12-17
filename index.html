@@ -137,13 +137,13 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
   <section class="card" data-sec="days" aria-labelledby="h10">
     <div class="card-head"><h2 id="h10">Nächste Tage</h2>
       <div class="seg" id="dayViews" role="tablist" aria-label="Tagesansicht">
-        <button role="tab" data-dview="list">Liste</button><button role="tab" data-dview="strip">Verlauf</button><button role="tab" data-dview="rs">Regen &amp; Sonne</button>
+        <button role="tab" data-dview="list">Liste</button><button role="tab" data-dview="strip">Verlauf</button>
       </div>
     </div>
     <ol id="days" class="days"></ol>
     <div id="daysStrip" hidden></div>
     <div id="daysRS" class="rs" hidden>
-      <h3 class="rs-h">Niederschlag <small>mm je Stunde · Linie: Wahrscheinlichkeit</small></h3>
+      <h3 class="rs-h">Niederschlag <small>je Stunde · Linie: Wahrscheinlichkeit</small></h3>
       <div class="scroll chart-wrap rs-wrap"><svg id="rsRain" class="rs-chart" role="img" aria-label="Niederschlag je Stunde für 7 Tage"></svg></div>
       <h3 class="rs-h">Sonnenschein <small>Minuten je Stunde</small></h3>
       <div class="scroll chart-wrap rs-wrap"><svg id="rsSun" class="rs-chart" role="img" aria-label="Sonnenscheindauer je Stunde für 7 Tage"></svg></div>
