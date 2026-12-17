@@ -53,7 +53,25 @@ main{max-width:1000px;margin:0 auto;padding:16px max(12px,env(safe-area-inset-le
 .hint{color:var(--mute);font-size:13px;margin:10px 0 0}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chart-wrap{margin:0 -16px;padding:0 16px;scrollbar-width:thin}
-.hour-chart{display:block;height:290px}
+.hour-chart{display:block;height:222px}
+.wind-chart{display:block;height:300px}
+.verdict{margin:0 0 8px;font-weight:700}
+.warn{display:grid;gap:10px;margin-bottom:12px}
+.warn:empty{display:none}
+.warn-none{margin:0;padding:10px 14px;border-radius:14px;background:var(--card);font-size:14px;color:var(--mute);font-weight:600}
+.warn-none .dot{margin-right:8px}
+.warn-item{background:var(--wc);color:var(--wi);border-radius:16px;overflow:hidden}
+.warn-item summary{list-style:none;cursor:pointer;padding:12px 44px 12px 16px;position:relative;display:grid;gap:1px}
+.warn-item summary::-webkit-details-marker{display:none}
+.warn-item summary::after{content:'';position:absolute;right:18px;top:50%;width:9px;height:9px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:translateY(-70%) rotate(45deg)}
+.warn-item[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+.warn-lvl{font-size:13px;font-weight:700;opacity:.85}
+.warn-ev{font-size:20px;font-weight:800;line-height:1.2}
+.warn-time{font-size:15px;font-weight:700}
+.warn-body{background:var(--card);color:var(--ink);padding:4px 16px 12px;font-size:15px}
+.warn-body p{margin:10px 0 0}
+.warn-ins{padding:10px 12px;border-radius:10px;background:var(--bg)}
+.warn-src{font-size:13px;color:var(--mute)}
 .rain-chart{display:block;height:270px}
 .rain-head{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0 10px}
 .rain-head b{display:block;font-size:28px;font-weight:800;line-height:1.1;color:var(--rain)}
@@ -131,3 +149,4 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;bord
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .chip.on .dot{box-shadow:0 0 0 2px #fff}
+.wind-head b{color:var(--ink)}

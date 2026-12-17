@@ -39,6 +39,7 @@
 </header>
 
 <main>
+  <section id="warn" class="warn" aria-label="Amtliche Warnungen des Deutschen Wetterdienstes" aria-live="polite"></section>
   <nav class="chips scroll" id="chips" aria-label="Wettermodelle auswählen"></nav>
   <section class="card" aria-labelledby="h48">
     <div class="card-head">
@@ -46,7 +47,7 @@
       <label class="switch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
     </div>
     <div id="legend" class="legend" hidden></div>
-    <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur und Wind der nächsten 48 Stunden"></svg></div>
+    <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur der nächsten 48 Stunden"></svg></div>
     <p class="hint">Linie = <span id="meanLabel">Mittel aller Modelle</span>, Fläche = Spanne zwischen kältestem und wärmstem Modell.</p>
   </section>
 
@@ -55,6 +56,14 @@
     <div id="rainHead" class="rain-head"></div>
     <div class="scroll chart-wrap"><svg id="rainChart" class="rain-chart" role="img" aria-label="Niederschlagswahrscheinlichkeit und -menge der nächsten 48 Stunden"></svg></div>
     <p id="rainHint" class="hint"></p>
+  </section>
+
+  <section class="card" aria-labelledby="hwind">
+    <div class="card-head"><h2 id="hwind">Wind</h2></div>
+    <div id="windHead" class="rain-head wind-head"></div>
+    <p id="windVerdict" class="verdict"></p>
+    <div class="scroll chart-wrap"><svg id="windChart" class="wind-chart" role="img" aria-label="Wind und Böen der nächsten 48 Stunden"></svg></div>
+    <p class="hint">Breite helle Balken = Böen, schmale kräftige Balken = Mittelwind (km/h). Gestrichelte Linien = DWD-Warnschwellen: 50 Windböen, 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige Böen. Pfeile zeigen, wohin der Wind weht.</p>
   </section>
 
   <section class="card" aria-labelledby="h10">
@@ -69,7 +78,7 @@
   </section>
 
   <footer class="foot">
-    <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
+    <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Warnungen: Deutscher Wetterdienst über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>. Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
     <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
   </footer>
 </main>

@@ -6,6 +6,8 @@ und deren Mittelwert samt Streuung.
 
 - Aktueller Ort per GPS (Ortsname über BigDataCloud bzw. OpenStreetMap Nominatim), dazu gespeicherte Orte
 - Eigene Niederschlagsgrafik: Menge und Wahrscheinlichkeit aus den Ensembles von DWD ICON-EPS und ECMWF
+- Amtliche Unwetterwarnungen des DWD für die Gemeinde (über Bright Sky), farbig nach Warnstufe
+- Windgrafik mit Böen, Mittelwind und DWD-Warnschwellen
 - Modelle einzeln oder kombiniert anzeigen (Leiste unter der Überschrift)
 - Daten: [Open-Meteo](https://open-meteo.com/) (kostenlos für nicht-kommerzielle Nutzung, CC BY 4.0), kein API-Schlüssel nötig
 - Reine statische Dateien: auf jedem HTTPS-Webspace lauffähig (z. B. GitHub Pages)

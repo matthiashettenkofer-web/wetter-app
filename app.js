@@ -36,6 +36,7 @@ let sel = store.get('wx.sel', null);   // null = alle Modelle, sonst Liste der a
 let modelOn = store.get('wx.models', Object.fromEntries(MODELS.map(m => [m.id, m.on])));
 let weighted = store.get('wx.weighted', true);
 let data = null;
+let alerts = null;   // {key, at, list, loc, error}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -246,6 +247,79 @@ function pruneCache(){
   }catch{}
 }
 
+/* ================= DWD-Warnungen (über Bright Sky) ================= */
+const SEV = {
+  minor:    {n: 1, t: 'Wetterwarnung',           c: '#ffe14d', ink: '#2b2300'},
+  moderate: {n: 2, t: 'Markantes Wetter',        c: '#ff9a1f', ink: '#2b1500'},
+  severe:   {n: 3, t: 'Unwetterwarnung',         c: '#e5342b', ink: '#ffffff'},
+  extreme:  {n: 4, t: 'Extremes Unwetter',       c: '#8e1a6e', ink: '#ffffff'}
+};
+const BERLIN_FULL = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+/* Zeitpunkt als "heute 18:00", "morgen 06:00" oder "Fr 14:00" (deutsche Zeit) */
+const BERLIN = {format(dt){
+  const [day, time] = BERLIN_FULL.format(dt).split(' ');
+  const today = BERLIN_FULL.format(new Date()).split(' ')[0];
+  const tm = dateOf(today); tm.setDate(tm.getDate() + 1);
+  const dd = dateOf(day);
+  const lbl = day === today ? 'heute' : dd.getTime() === tm.getTime() ? 'morgen' : WD[dd.getDay()];
+  return `${lbl} ${time}`;
+}};
+const BERLIN_KEY = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'});
+const hourKey = iso => BERLIN_KEY.format(new Date(iso)).replace(' ', 'T').slice(0, 13);
+const isActive = a => !a.onset || new Date(a.onset).getTime() <= Date.now();
+const isWind = a => /BÖ|STURM|ORKAN|WIND/i.test(a.event_de || '');
+
+async function loadAlerts(loc, force = false){
+  const key = `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;
+  if(!force && alerts && alerts.key === key && !alerts.error && Date.now() - alerts.at < 5 * 60e3) return;
+  try{
+    const u = new URL('https://api.brightsky.dev/alerts');
+    u.search = new URLSearchParams({lat: loc.lat, lon: loc.lon, tz: 'Europe/Berlin'});
+    const r = await fetch(u);
+    if(r.status === 404){ alerts = {key, at: Date.now(), list: [], loc: null}; }
+    else{
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      const now = Date.now();
+      const list = (j.alerts || [])
+        .filter(a => a.status !== 'test' && a.response_type !== 'allclear' && (!a.expires || new Date(a.expires).getTime() > now))
+        .sort((a, b) => isActive(b) - isActive(a) || (SEV[b.severity]?.n || 0) - (SEV[a.severity]?.n || 0) || new Date(a.onset) - new Date(b.onset));
+      alerts = {key, at: now, list, loc: j.location || null};
+    }
+  }catch{
+    alerts = {key, at: Date.now(), list: [], loc: null, error: true};
+  }
+  if(key === `${curLoc().lat.toFixed(2)},${curLoc().lon.toFixed(2)}`){ renderWarn(); if(data) render(data); }
+}
+function renderWarn(){
+  const el = $('warn');
+  const link = '<a href="https://www.dwd.de/DE/wetter/warnungen_gemeinden/warnWetter_node.html" target="_blank" rel="noopener">beim DWD</a>';
+  if(!alerts){ el.innerHTML = ''; return; }
+  if(alerts.error){ el.innerHTML = `<p class="warn-none">Warnungen gerade nicht abrufbar. Aktuelle Warnungen ${link}.</p>`; return; }
+  if(!alerts.loc && !alerts.list.length){ el.innerHTML = `<p class="warn-none">Amtliche DWD-Warnungen gibt es nur für Orte in Deutschland.</p>`; return; }
+  const place = alerts.loc?.name_short || alerts.loc?.name || curLoc().name;
+  if(!alerts.list.length){ el.innerHTML = `<p class="warn-none"><span class="dot" style="background:#2eaf6a"></span>Keine amtlichen Warnungen für ${esc(place)}. Quelle: Deutscher Wetterdienst.</p>`; return; }
+  const open = store.get('wx.openWarn', null);
+  el.innerHTML = alerts.list.map(a => {
+    const v = SEV[a.severity] || SEV.minor;
+    const from = a.onset ? BERLIN.format(new Date(a.onset)) : '', to = a.expires ? BERLIN.format(new Date(a.expires)) : 'auf Weiteres';
+    const active = !a.onset || new Date(a.onset).getTime() <= Date.now();
+    return `<details class="warn-item" style="--wc:${v.c};--wi:${v.ink}" data-w="${esc(a.alert_id)}" ${open === a.alert_id ? 'open' : ''}>
+      <summary>
+        <span class="warn-lvl">Stufe ${v.n} · ${v.t}${active ? '' : ' · angekündigt'}</span>
+        <span class="warn-ev">${esc(a.event_de || 'Warnung')}</span>
+        <span class="warn-time">${active ? 'bis' : esc(from) + ' bis'} ${esc(to)} Uhr</span>
+      </summary>
+      <div class="warn-body">
+        <p><b>${esc(a.headline_de || '')}</b></p>
+        <p>${esc(a.description_de || '')}</p>
+        ${a.instruction_de ? `<p class="warn-ins">${esc(a.instruction_de)}</p>` : ''}
+        <p class="warn-src">Amtliche Warnung des Deutschen Wetterdienstes für ${esc(place)} · ${link}</p>
+      </div>
+    </details>`;
+  }).join('');
+}
+
 async function load(force = false){
   if(cur === -1 && (force || !gpsLoc || Date.now() - (gpsLoc.at || 0) > GPS_MIN * 60e3)){
     try{ await locate(); }
@@ -256,6 +330,8 @@ async function load(force = false){
   const loc = curLoc();
   $('locName').textContent = loc.name;
   $('locGps').toggleAttribute('hidden', cur !== -1);
+  if(!alerts || alerts.key !== `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`){ alerts = null; renderWarn(); }
+  loadAlerts(loc, force);
   const key = `wx.cache.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
   const cached = store.get(key, null);
   const models = activeModels();
@@ -434,6 +510,7 @@ function render(raw){
   renderLegend(d);
   drawHours(d, i0);
   drawRain(d, i0);
+  drawWind(d, i0);
   renderDays(d, todayStr);
   renderAgree(d, todayStr);
 }
@@ -444,6 +521,11 @@ function summary(d, i0){
   const hs = [];
   for(let k = 0; k < N; k++){ const s = hourStats(d, i0 + k); hs.push({t: d.times[i0 + k], s, p: rainP(d, i0 + k, s)}); }
   const parts = [];
+  const act = (alerts?.list || []).filter(a => !a.onset || new Date(a.onset).getTime() <= Date.now() + 12 * 3600e3);
+  if(act.length){
+    const a = act[0];
+    parts.push(`DWD-Warnung: ${a.event_de}${a.expires ? ' bis ' + BERLIN.format(new Date(a.expires)) + ' Uhr' : ''}.`);
+  }
   const nowWet = hs[0].p >= .5;
   if(nowWet){
     const dry = hs.find(h => h.p < .34);
@@ -487,12 +569,12 @@ function drawHours(d, i0){
   for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
   const step = 30, padL = 22, padR = 22;
   const W = padL + padR + step * (N - 1);
-  const H = 290;
+  const H = 222;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
   // Bereiche (y)
-  const yIconTop = 4, yTempTop = 70, yTempBot = 180, yWind = 210, yTime = 276;
+  const yIconTop = 4, yTempTop = 70, yTempBot = 180, yTime = 206;
   const showModels = $('showModels').checked;
   let lo = Math.min(...S.map(s => s.tmin ?? Infinity)), hi = Math.max(...S.map(s => s.tmax ?? -Infinity));
   if(!isFinite(lo)){ lo = 0; hi = 10; }
@@ -537,14 +619,6 @@ function drawHours(d, i0){
   S.forEach((s, k) => { if(k % 3 === 0 && s.t != null){
     o += `<circle cx="${x(k)}" cy="${yT(s.t)}" r="3.5" fill="var(--temp)"/>`;
     o += `<text x="${x(k)}" y="${yT(s.tmax ?? s.t) - 8}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${r0(s.t)}°</text>`;
-  }});
-  // Wind alle 3 h
-  o += `<text x="${padL - 14}" y="${yWind - 14}" font-size="12" font-weight="700" fill="${mute}">Wind / Böen km/h</text>`;
-  S.forEach((s, k) => { if(k % 3 === 0 && s.wind != null){
-    const strong = (s.gust ?? 0) >= 50;
-    o += `<g transform="translate(${x(k)} ${yWind + 6}) rotate(${(s.dir ?? 0) + 180})"><path d="M0 -7 L4.5 5 L0 2.5 L-4.5 5Z" fill="${strong ? 'var(--gust)' : mute}"/></g>`;
-    o += `<text x="${x(k)}" y="${yWind + 30}" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">${r0(s.wind)}</text>`;
-    o += `<text x="${x(k)}" y="${yWind + 30}" dy="14" text-anchor="middle" font-size="11" font-weight="700" fill="${strong ? 'var(--gust)' : mute}">${r0(s.gust)}</text>`;
   }});
   // Uhrzeiten
   S.forEach((s, k) => { if(k % 3 === 0){
@@ -617,6 +691,95 @@ function drawRain(d, i0){
   $('rainHint').textContent = useEns(d)
     ? `Wahrscheinlichkeit = Anteil von ${d.ens.n} Ensemble-Läufen (DWD ICON-EPS und ECMWF-Ensemble), die in der Stunde mindestens 0,1 mm berechnen. Ein Ensemble rechnet dasselbe Modell vielfach mit leicht veränderten Startwerten.`
     : `Wahrscheinlichkeit = Anteil der ${d.models.length > 1 ? d.models.length + ' gewählten Modelle' : 'gewählten Modelle'}, die mindestens 0,1 mm berechnen.${d.models.length === 1 ? ' Bei nur einem Modell gibt es nur 0 % oder 100 %.' : ''}${d.filtered ? ' Für die Ensemble-Wahrscheinlichkeit oben „Alle“ wählen.' : ''}`;
+}
+
+/* ----- Wind-Diagramm ----- */
+// Böen-Stufen wie in den DWD-Warnkriterien (km/h)
+const GUST = [
+  {v: 0,   t: 'schwach',             c: '#9fb4c9'},
+  {v: 30,  t: 'mäßig',               c: '#53b3c7'},
+  {v: 50,  t: 'Windböen',            c: '#f2c230'},
+  {v: 65,  t: 'Sturmböen',           c: '#ff8a1f'},
+  {v: 90,  t: 'schwere Sturmböen',   c: '#e5342b'},
+  {v: 105, t: 'orkanartige Böen',    c: '#a3226f'},
+  {v: 120, t: 'Orkanböen',           c: '#5c0f45'}
+];
+const gustCat = g => GUST.reduce((a, x) => g >= x.v ? x : a, GUST[0]);
+const BFT = [[1,'Windstille'],[6,'leiser Zug'],[12,'leichte Brise'],[20,'schwacher Wind'],[29,'mäßiger Wind'],[39,'frischer Wind'],[50,'starker Wind'],[62,'steifer Wind'],[75,'stürmischer Wind'],[89,'Sturm'],[103,'schwerer Sturm'],[118,'orkanartiger Sturm'],[1e9,'Orkan']];
+const bft = w => { const i = BFT.findIndex(([lim]) => w < lim); return {n: i, t: BFT[i][1]}; };
+
+function drawWind(d, i0){
+  const svg = $('windChart');
+  const N = Math.min(48, d.times.length - i0);
+  const S = [];
+  for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
+  const step = 30, padL = 22, padR = 30;
+  const W = padL + padR + step * (N - 1), H = 300;
+  svg.setAttribute('width', W);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const x = k => padL + k * step;
+  const yTop = 34, yBot = 222, yArrow = 244, yTime = 288;
+  const gMax = Math.max(75, ...S.map(s => (s.gust ?? 0) + 8));
+  const y = v => yBot - Math.min(v, gMax) / gMax * (yBot - yTop);
+  const css = getComputedStyle(document.documentElement);
+  const mute = css.getPropertyValue('--mute').trim() || '#667';
+  const line = css.getPropertyValue('--line').trim() || '#ddd';
+  let o = '';
+  S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
+  for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00'){
+    o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
+    o += `<text x="${x(k) - step/2 + 5}" y="${yTop - 6}" font-size="12" font-weight="800" fill="${mute}">${WD[dateOf(d.times[i0 + k]).getDay()]}</text>`;
+  }
+  // Zeiträume mit amtlicher Windwarnung als farbiges Band oben
+  const wa = (alerts?.list || []).filter(isWind);
+  if(wa.length){
+    S.forEach((s, k) => {
+      const key = d.times[i0 + k].slice(0, 13);
+      const hit = wa.filter(a => (!a.onset || hourKey(a.onset) <= key) && (!a.expires || hourKey(a.expires) > key));
+      if(hit.length){ const v = SEV[hit[0].severity] || SEV.minor; o += `<rect x="${x(k) - step/2}" y="2" width="${step + .5}" height="10" fill="${v.c}"/>`; }
+    });
+    o += `<text x="${padL - 14}" y="24" font-size="11" font-weight="800" fill="${mute}">DWD-Warnung</text>`;
+  }
+  // Schwellen
+  [50, 65, 90, 105].filter(v => v < gMax).forEach(v => {
+    const c = gustCat(v);
+    o += `<line x1="${padL - step/2}" y1="${y(v)}" x2="${W - padR + step/2}" y2="${y(v)}" stroke="${c.c}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    o += `<text x="${W - 4}" y="${y(v) - 4}" text-anchor="end" font-size="11" font-weight="800" fill="${c.c}">${v}</text>`;
+  });
+  o += `<line x1="${padL - step/2}" y1="${yBot}" x2="${W - padR + step/2}" y2="${yBot}" stroke="${line}"/>`;
+  // Balken: breit und hell = Böen, schmal und kräftig = Mittelwind
+  S.forEach((s, k) => {
+    if(s.gust != null){
+      const c = gustCat(s.gust);
+      o += `<rect x="${x(k) - step * .38}" y="${y(s.gust)}" width="${step * .76}" height="${yBot - y(s.gust)}" rx="4" fill="${c.c}" opacity=".45"/>`;
+    }
+    if(s.wind != null){
+      const c = gustCat(s.wind * 1.4);
+      o += `<rect x="${x(k) - step * .2}" y="${y(s.wind)}" width="${step * .4}" height="${yBot - y(s.wind)}" rx="3" fill="${c.c}"/>`;
+    }
+    if(k % 3 === 0 && s.gust != null) o += `<text x="${x(k)}" y="${y(s.gust) - 5}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${r0(s.gust)}</text>`;
+  });
+  // Richtungspfeile und Mittelwind alle 3 h
+  S.forEach((s, k) => { if(k % 3 === 0 && s.wind != null){
+    o += `<g transform="translate(${x(k)} ${yArrow}) rotate(${(s.dir ?? 0) + 180})"><path d="M0 -8 L5 6 L0 3 L-5 6Z" fill="${mute}"/></g>`;
+    o += `<text x="${x(k)}" y="${yArrow + 24}" text-anchor="middle" font-size="11" font-weight="700" fill="${mute}">${compass(s.dir)} ${r0(s.wind)}</text>`;
+  }});
+  S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
+  svg.innerHTML = o;
+
+  // Kennzahlen
+  let bg = 0, bw = 0;
+  S.forEach((s, k) => { if((s.gust ?? 0) > (S[bg].gust ?? 0)) bg = k; if((s.wind ?? 0) > (S[bw].wind ?? 0)) bw = k; });
+  const g = S[bg]?.gust ?? 0, w = S[bw]?.wind ?? 0, gc = gustCat(g), wb = bft(w);
+  const when = k => `${d.times[i0 + k].slice(0, 10) !== d.times[i0].slice(0, 10) ? WD[dateOf(d.times[i0 + k]).getDay()] + ' ' : ''}${+hh(d.times[i0 + k])} Uhr`;
+  const gMod = d.models.map((_, mi) => Math.max(...S.map((s, k) => d.H.wind_gusts_10m[mi][i0 + k] ?? 0)));
+  $('windHead').innerHTML = `
+    <div><b style="color:${g >= 50 ? gc.c : 'var(--ink)'}">${r0(g)} km/h</b><span>stärkste Böe, ${when(bg)} · ${gc.t}${d.models.length > 1 && r0(Math.min(...gMod)) !== r0(Math.max(...gMod)) ? ` · Modelle ${r0(Math.min(...gMod))}–${r0(Math.max(...gMod))}` : ''}</span></div>
+    <div><b>Bft ${wb.n}</b><span>${wb.t} (bis ${r0(w)} km/h Mittelwind), ${when(bw)}</span></div>`;
+  $('windVerdict').textContent = g >= 90 ? 'Unwettergefahr durch Sturm. Gegenstände sichern, Wald meiden.'
+    : g >= 65 ? 'Stürmisch: Sturmböen möglich, lose Gegenstände sichern.'
+    : g >= 50 ? 'Windig mit einzelnen kräftigen Böen.'
+    : 'Kein Sturm in Sicht.';
 }
 
 /* ----- Modell-Auswahl (Chips) ----- */
@@ -778,6 +941,11 @@ $('chips').addEventListener('click', e => {
   store.set('wx.sel', sel);
   render(data);
 });
+$('warn').addEventListener('toggle', e => {
+  const w = e.target.closest?.('[data-w]'); if(!w) return;
+  if(w.open) store.set('wx.openWarn', w.dataset.w);
+  else if(store.get('wx.openWarn', null) === w.dataset.w) store.set('wx.openWarn', null);
+}, true);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') load(); });
 
 /* ================= Start ================= */
