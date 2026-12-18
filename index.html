@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="46">
+<meta name="app-ver" content="47">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -307,6 +307,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
   <label class="switch weight-switch"><input type="checkbox" id="weighted"> Gewichtetes Mittel</label>
   <p class="hint" style="margin-top:0">Bessere Modelle zählen mehr: in den ersten 48 Stunden die fein aufgelösten Regionalmodelle (DWD ICON, MeteoSwiss, GeoSphere), danach ECMWF. NOAA GFS zählt nur halb. Die Gewichte stehen bei jedem Modell (bis 48 h / danach).</p>
   <ul id="modelList" class="model-list"></ul>
+  <p class="hint">Mit den Pfeilen änderst du die Reihenfolge: So stehen die Modelle in der Leiste, bei den Einzellinien und in den Listen. Am Mittelwert ändert das nichts. <button type="button" id="modelOrderReset" class="link-btn">Standardreihenfolge</button></p>
   <button id="infoLink2" class="wide-btn">Mehr zu den Wetterdiensten</button>
 </dialog>
 

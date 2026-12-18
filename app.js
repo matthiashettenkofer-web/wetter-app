@@ -36,6 +36,14 @@ if(cur >= favs.length) cur = 0;
 let gpsLoc = store.get('wx.gps', null);
 let sel = store.get('wx.sel', null);   // null = alle Modelle, sonst Liste der angezeigten Modelle
 // gespeicherte Auswahl mit Standardwerten ergänzen (neue Modelle sind sonst unsichtbar aus)
+// Reihenfolge der Modelle (Einstellungen): bestimmt Leiste, Listen, Einzellinien und Werte-Kästchen
+const MODEL_DEFAULT = MODELS.map(m => m.id);
+function sortModels(order){
+  const r = id => { const i = order.indexOf(id); return i < 0 ? 100 + MODEL_DEFAULT.indexOf(id) : i; };
+  MODELS.sort((a, b) => r(a.id) - r(b.id));
+}
+sortModels(store.get('wx.modelOrder', []));
+const modelRank = id => MODELS.findIndex(m => m.id === id);
 let modelOn = {...Object.fromEntries(MODELS.map(m => [m.id, m.on])), ...store.get('wx.models', {})};
 let weighted = store.get('wx.weighted', true);
 let data = null;
@@ -481,7 +489,7 @@ async function loadNow(force = false){
   const key = `wx.cache.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
   const cached = store.get(key, null);
   const models = activeModels();
-  const sig = 'd' + DAYS + ':' + HOURLY.split(',').length + '/' + DAILY.split(',').length + ':' + models.map(m => m.id).join(',');
+  const sig = 'd' + DAYS + ':' + HOURLY.split(',').length + '/' + DAILY.split(',').length + ':' + [...models.map(m => m.id)].sort().join(',');
   if(cached && cached.sig === sig){
     let ok = !!(cached.H && cached.D) && HOURLY.split(',').every(v => cached.H[v]) && DAILY.split(',').every(v => cached.D[v]);
     try{ render(cached); }catch(e){ console.error(e); ok = false; store.set(key, null); }
@@ -547,11 +555,13 @@ function merge(ok){
 
 /* Nur die angetippten Modelle anzeigen */
 function viewOf(d){
-  const ids = sel ? d.models.filter(id => sel.includes(id)) : d.models;
-  if(!ids.length || ids.length === d.models.length) return {...d, filtered: false};
+  const all = [...d.models].sort((a, b) => modelRank(a) - modelRank(b));   // gewählte Reihenfolge
+  let ids = sel ? all.filter(id => sel.includes(id)) : all;
+  const filtered = ids.length > 0 && ids.length !== d.models.length;
+  if(!filtered) ids = all;
   const ix = ids.map(id => d.models.indexOf(id));
   const sub = B => Object.fromEntries(Object.entries(B).map(([k, arr]) => [k, ix.map(i => arr[i])]));
-  return {...d, models: ids, H: sub(d.H), D: sub(d.D), filtered: true};
+  return {...d, models: ids, H: sub(d.H), D: sub(d.D), filtered};
 }
 /* Niederschlagsrisiko einer Stunde: Ensemble, wenn alle Modelle angezeigt werden, sonst Anteil der gewählten Modelle */
 const useEns = d => d.ens && !d.filtered;
@@ -1209,7 +1219,7 @@ function drawUV(d, i0){
 function renderChips(raw){
   const all = !sel || raw.models.every(id => sel.includes(id));
   $('chips').innerHTML = `<button class="chip${all ? ' on' : ''}" data-chip="all" aria-pressed="${all}">Alle</button>` +
-    raw.models.map(id => {
+    [...raw.models].sort((a, b) => modelRank(a) - modelRank(b)).map(id => {
       const m = MODELS.find(z => z.id === id), on = !all && sel.includes(id);
       return `<button class="chip${on ? ' on' : ''}" data-chip="${id}" aria-pressed="${on}"><span class="dot" style="background:${m.c}"></span>${esc(m.name)}</button>`;
     }).join('');
@@ -1600,7 +1610,7 @@ function renderInfo(){
     <section><h3>Die wichtigsten Begriffe</h3>${CONCEPTS.map(([t, x]) => `<details class="info-item"><summary>${t}</summary><p>${x}</p></details>`).join('')}</section>
     <section><h3>Welcher Wert woher kommt</h3>
       <dl class="src-map">${SRC_MAP.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-      ${data ? `<p class="hint"><b>Gerade geladen für ${esc(curLoc()?.name || 'diesen Ort')}:</b> ${data.models.map(id => esc(MODELS.find(m => m.id === id)?.name || id)).join(', ')}${data.mos?.station ? ` (MOSMIX-Station ${esc(data.mos.station.name)}, ${data.mos.station.dist} km entfernt)` : ''}${data.ens ? `; Regenwahrscheinlichkeit aus ${data.ens.n} Ensemble-Läufen (${(data.ens.src || ENS_MODELS).map(id => ENS_NAME[id] || id).join(', ')})` : ''}${data.failed?.length ? `; nicht erreichbar: ${data.failed.map(esc).join(', ')}` : ''}.</p>` : ''}
+      ${data ? `<p class="hint"><b>Gerade geladen für ${esc(curLoc()?.name || 'diesen Ort')}:</b> ${[...data.models].sort((a, b) => modelRank(a) - modelRank(b)).map(id => esc(MODELS.find(m => m.id === id)?.name || id)).join(', ')}${data.mos?.station ? ` (MOSMIX-Station ${esc(data.mos.station.name)}, ${data.mos.station.dist} km entfernt)` : ''}${data.ens ? `; Regenwahrscheinlichkeit aus ${data.ens.n} Ensemble-Läufen (${(data.ens.src || ENS_MODELS).map(id => ENS_NAME[id] || id).join(', ')})` : ''}${data.failed?.length ? `; nicht erreichbar: ${data.failed.map(esc).join(', ')}` : ''}.</p>` : ''}
       <p class="hint">Abgerufen über Open-Meteo (Modelle, Ensembles, UV, Pollen außerhalb Deutschlands, Rückblick) und Bright Sky (DWD MOSMIX, Warnungen, Stationsmessungen). Die Karten kommen direkt vom DWD.</p></section>
     <section><h3>Die Quellen in dieser App</h3><p class="hint">Alle sind offene Daten staatlicher Wetterdienste und für private Nutzung kostenlos. Tippe auf eine Quelle für Details.</p>
     ${MODELS.map(m => { const d = DETAILS[m.id]; if(!d) return ''; return `<details class="info-item">
@@ -1627,7 +1637,9 @@ function renderInfo(){
 /* ================= Einstellungen ================= */
 const wTxt = w => String(w).replace('.', ',') + '×';
 function renderModels(){
-  $('modelList').innerHTML = MODELS.map(m => `<li><label><input type="checkbox" data-m="${m.id}" ${modelOn[m.id] ? 'checked' : ''}><span class="dot" style="background:${m.c}"></span><span>${esc(m.name)}<small>${esc(m.note)}${m.src === 'mosmix' && data?.mos?.station ? ` · Station ${esc(data.mos.station.name)} (${data.mos.station.dist} km)` : ''} · Gewicht ${wTxt(m.w[0])} / ${wTxt(m.w[1])}</small></span></label></li>`).join('');
+  const n = MODELS.length;
+  $('modelList').innerHTML = MODELS.map((m, i) => `<li><label><input type="checkbox" data-m="${m.id}" ${modelOn[m.id] ? 'checked' : ''}><span class="dot" style="background:${m.c}"></span><span>${esc(m.name)}<small>${esc(m.note)}${m.src === 'mosmix' && data?.mos?.station ? ` · Station ${esc(data.mos.station.name)} (${data.mos.station.dist} km)` : ''} · Gewicht ${wTxt(m.w[0])} / ${wTxt(m.w[1])}</small></span></label>
+    <span class="ord-btns"><button type="button" data-mup="${i}" aria-label="${esc(m.name)} nach oben" ${i ? '' : 'disabled'}>▲</button><button type="button" data-mdown="${i}" aria-label="${esc(m.name)} nach unten" ${i < n - 1 ? '' : 'disabled'}>▼</button></span></li>`).join('');
 }
 
 /* ================= Events ================= */
@@ -1650,6 +1662,16 @@ $('results').addEventListener('click', e => {
   const x = lastResults[+b.dataset.r];
   addLoc({name: x.name, sub: [x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude});
 });
+$('modelList').addEventListener('click', e => {
+  const up = e.target.closest('[data-mup]'), dn = e.target.closest('[data-mdown]'); if(!up && !dn) return;
+  const i = +(up ? up.dataset.mup : dn.dataset.mdown), j = up ? i - 1 : i + 1;
+  if(j < 0 || j >= MODELS.length) return;
+  [MODELS[i], MODELS[j]] = [MODELS[j], MODELS[i]];
+  store.set('wx.modelOrder', MODELS.map(m => m.id));
+  renderModels(); $('modelList').querySelector(`[data-m${up ? 'up' : 'down'}="${j}"]`)?.focus();
+  if(data) render(data);
+});
+$('modelOrderReset').addEventListener('click', () => { store.set('wx.modelOrder', []); sortModels(MODEL_DEFAULT); renderModels(); if(data) render(data); });
 $('modelList').addEventListener('change', e => {
   const id = e.target.dataset.m; if(!id) return;
   modelOn[id] = e.target.checked;
@@ -3568,7 +3590,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 46;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 47;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';

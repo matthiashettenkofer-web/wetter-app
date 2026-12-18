@@ -680,3 +680,5 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .hours-axis{display:block}
 .probe-box{max-width:250px}
 .probe-box span{white-space:nowrap}
+.model-list .ord-btns{flex:none}
+.model-list label{min-width:0}
