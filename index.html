@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="40">
+<meta name="app-ver" content="41">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -119,28 +119,31 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <h2 id="h48">Nächste 48 Stunden</h2>
       <label class="switch" id="modelSwitch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
     </div>
-    <div class="tabs" id="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="temp">Temperatur</button>
-      <button class="tab" role="tab" data-tab="rain">Niederschlag</button>
-      <button class="tab" role="tab" data-tab="wind">Wind</button><button class="tab" role="tab" data-tab="uv">UV</button>
+    <div class="tabs addons" id="tabs" role="group" aria-label="Weitere Grafiken unter der Temperatur zuschalten">
+      <span class="addon-l">Dazu:</span>
+      <button class="tab" data-add="rain" aria-pressed="false">Niederschlag</button>
+      <button class="tab" data-add="wind" aria-pressed="false">Wind</button><button class="tab" data-add="uv" aria-pressed="false">UV</button>
     </div>
     <div id="pane-temp">
       <div id="legend" class="legend" hidden></div>
       <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur der nächsten 48 Stunden"></svg></div>
-      <p class="hint">Kurve = <span id="meanLabel">Mittel aller Modelle</span>, graue Fläche = Spanne zwischen kältestem und wärmstem Modell. Darunter: Sonnenauf- und -untergang, ganz unten der Niederschlag (Balken = Menge je Stunde, blau Regen, hell Schnee; Prozent = Wahrscheinlichkeit ab 10 %).</p>
+      <p class="hint">Kurve = <span id="meanLabel">Mittel aller Modelle</span>, graue Fläche = Spanne zwischen kältestem und wärmstem Modell. Darunter: Sonnenauf- und -untergang<span id="tempRainHint">, ganz unten der Niederschlag (Balken = Menge je Stunde, blau Regen, hell Schnee; Prozent = Wahrscheinlichkeit ab 10 %)</span>.</p>
     </div>
-    <div id="pane-rain" hidden>
+    <div id="pane-rain" class="pane-add" hidden>
+      <h3 class="rs-h pane-h">Niederschlag</h3>
       <div id="rainHead" class="rain-head"></div>
       <div class="scroll chart-wrap"><svg id="rainChart" class="rain-chart" role="img" aria-label="Niederschlagswahrscheinlichkeit und -menge der nächsten 48 Stunden"></svg></div>
       <p id="rainHint" class="hint"></p>
     </div>
-    <div id="pane-wind" hidden>
+    <div id="pane-wind" class="pane-add" hidden>
+      <h3 class="rs-h pane-h">Wind</h3>
       <div id="windHead" class="rain-head wind-head"></div>
       <p id="windVerdict" class="verdict"></p>
       <div class="scroll chart-wrap"><svg id="windChart" class="wind-chart" role="img" aria-label="Wind und Böen der nächsten 48 Stunden"></svg></div>
       <p class="hint">Breite helle Balken = Böen, schmale kräftige Balken = Mittelwind (km/h). Gestrichelte Linien = DWD-Warnschwellen: 50 Windböen, 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige Böen. Pfeile zeigen, wohin der Wind weht.</p>
     </div>
-    <div id="pane-uv" hidden>
+    <div id="pane-uv" class="pane-add" hidden>
+      <h3 class="rs-h pane-h">UV-Index</h3>
       <div id="uvHead" class="rain-head wind-head"></div>
       <p id="uvVerdict" class="verdict"></p>
       <div class="scroll chart-wrap"><svg id="uvChart" class="wind-chart" role="img" aria-label="UV-Index der nächsten 48 Stunden"></svg></div>
@@ -183,6 +186,8 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <div class="scroll chart-wrap rs-wrap"><svg id="rsRain" class="rs-chart" role="img" aria-label="Niederschlag je Stunde für 7 Tage"></svg></div>
       <h3 class="rs-h">Sonnenschein <small>Minuten je Stunde</small></h3>
       <div class="scroll chart-wrap rs-wrap"><svg id="rsSun" class="rs-chart" role="img" aria-label="Sonnenscheindauer je Stunde für 7 Tage"></svg></div>
+      <h3 class="rs-h">Bewölkung <small>Anteil des Himmels · helle Fläche: Spanne der Modelle</small></h3>
+      <div class="scroll chart-wrap rs-wrap"><svg id="rsCloud" class="rs-chart" role="img" aria-label="Bewölkung je Stunde für 7 Tage"></svg></div>
     </div>
     <p class="hint" id="dayHint">Tippe auf einen Tag für Stundenverlauf und Modelle.</p>
   </section>

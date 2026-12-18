@@ -631,3 +631,11 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 
 /* Modellfächer und Einigkeits-Satz: nur im Design „Atmosphäre“ sichtbar (themes.css) */
 .now-fan,.fan-note{display:none}
+
+/* 48 Stunden: Grafiken zuschalten statt Reiter */
+.addons{align-items:center}
+.addon-l{flex:none;font-size:13px;font-weight:700;color:var(--mute);margin-right:2px}
+.addons .tab::before{content:"+";display:inline-block;width:1em;margin-right:4px;font-weight:800}
+.addons .tab.on::before{content:"✓"}
+.pane-add{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.pane-h{margin:0 0 6px}
