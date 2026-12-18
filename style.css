@@ -671,3 +671,12 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .pane-add > .pane-h{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .pane-add > .pane-h::after{content:"i";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;font-weight:800;font-style:normal;opacity:.45}
 .pane-add.show-hint > .pane-h::after{opacity:.9}
+/* Modellauswahl und Uhrzeitleiste bleiben beim Scrollen oben stehen (Abstand = schmale Kopfleiste, per JS gemessen) */
+.chips{position:sticky;top:var(--stick-top,0px);z-index:40;background:var(--bg)}
+#sheetBody .chips{position:static;background:none}
+.hours-head{position:sticky;top:var(--stick-top2,0px);z-index:30;background:var(--card)}
+.hours-head .chart-wrap{scrollbar-width:none}
+.hours-head .chart-wrap::-webkit-scrollbar{display:none}
+.hours-axis{display:block}
+.probe-box{max-width:250px}
+.probe-box span{white-space:nowrap}

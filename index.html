@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="45">
+<meta name="app-ver" content="46">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -125,6 +125,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <button class="tab" data-add="cloud" aria-pressed="false">Wolken</button>
       <button class="tab" data-add="wind" aria-pressed="false">Wind</button><button class="tab" data-add="uv" aria-pressed="false">UV</button>
     </div>
+    <div class="hours-head" aria-hidden="true"><div class="scroll chart-wrap"><svg id="hoursAxis" class="hours-axis"></svg></div></div>
     <div id="pane-temp">
       <div id="legend" class="legend" hidden></div>
       <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur der nächsten 48 Stunden"></svg></div>
