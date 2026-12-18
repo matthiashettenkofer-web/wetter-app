@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="41">
+<meta name="app-ver" content="42">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -122,6 +122,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
     <div class="tabs addons" id="tabs" role="group" aria-label="Weitere Grafiken unter der Temperatur zuschalten">
       <span class="addon-l">Dazu:</span>
       <button class="tab" data-add="rain" aria-pressed="false">Niederschlag</button>
+      <button class="tab" data-add="cloud" aria-pressed="false">Wolken</button>
       <button class="tab" data-add="wind" aria-pressed="false">Wind</button><button class="tab" data-add="uv" aria-pressed="false">UV</button>
     </div>
     <div id="pane-temp">
@@ -134,6 +135,12 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <div id="rainHead" class="rain-head"></div>
       <div class="scroll chart-wrap"><svg id="rainChart" class="rain-chart" role="img" aria-label="Niederschlagswahrscheinlichkeit und -menge der nächsten 48 Stunden"></svg></div>
       <p id="rainHint" class="hint"></p>
+    </div>
+    <div id="pane-cloud" class="pane-add" hidden>
+      <h3 class="rs-h pane-h">Bewölkung</h3>
+      <div id="cloudHead" class="rain-head wind-head"></div>
+      <div class="scroll chart-wrap"><svg id="cloudChart" class="wind-chart" role="img" aria-label="Bewölkung der nächsten 48 Stunden"></svg></div>
+      <p class="hint">Dunkle Fläche = mittlere Bewölkung aller Modelle (Anteil des Himmels, der von Wolken bedeckt ist), helle Fläche = Spanne vom klarsten bis zum trübsten Modell. Gelbe Striche oben = Sonnenschein in der Stunde (voll = 60 Minuten).</p>
     </div>
     <div id="pane-wind" class="pane-add" hidden>
       <h3 class="rs-h pane-h">Wind</h3>

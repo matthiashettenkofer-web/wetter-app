@@ -40,7 +40,7 @@ let modelOn = {...Object.fromEntries(MODELS.map(m => [m.id, m.on])), ...store.ge
 let weighted = store.get('wx.weighted', true);
 let data = null;
 // 48 Stunden: zugeschaltete Grafiken unter der Temperatur (früher Reiter: alte Auswahl übernehmen)
-const ADDONS = ['rain', 'wind', 'uv'];
+const ADDONS = ['rain', 'cloud', 'wind', 'uv'];
 let addons = store.get('wx.addons', null);
 if(!Array.isArray(addons)){ const t = store.get('wx.tab', 'temp'); addons = ADDONS.includes(t) ? [t] : []; }
 let design = store.get('wx.design', '');   // '' = Standard, 'edel', 'clean' (wird schon in index.html angewendet)
@@ -676,6 +676,7 @@ function render(raw){
   drawRain(d, i0);
   drawWind(d, i0);
   drawUV(d, i0);
+  drawCloud(d, i0);
   window.syncHours?.();
   if(dayView === 'strip'){ renderStrip(d, todayStr); renderRS(d, todayStr); window.syncDays?.(); } else renderDays(d, todayStr, nowS.t);
   renderAgree(d, todayStr);
@@ -1063,6 +1064,57 @@ function drawWind(d, i0){
     : 'Kein Sturm in Sicht.';
 }
 
+/* ----- Bewölkung: Mittel und Spanne der Modelle, Sonnenschein als Striche ----- */
+function cloudWord(v){ return v < 15 ? 'sonnig' : v < 40 ? 'heiter' : v < 70 ? 'wolkig' : v < 90 ? 'stark bewölkt' : 'bedeckt'; }
+function drawCloud(d, i0){
+  const svg = $('cloudChart'), cc = d.H.cloud_cover;
+  const N = Math.min(48, d.times.length - i0);
+  const S = []; for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
+  const step = 46, padL = 26, padR = 26;   // wie die Temperatur
+  const W = padL + padR + step * (N - 1), H = 236;
+  svg.setAttribute('width', W);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const x = k => padL + k * step;
+  const ySun = 14, yTop = 40, yBot = 192, yTime = 224;
+  const y = v => yBot - Math.min(Math.max(v, 0), 100) / 100 * (yBot - yTop);
+  const rng = S.map((_, k) => { const v = cc ? vals(cc.map(a => a[i0 + k])) : []; return v.length ? [Math.min(...v), Math.max(...v)] : null; });
+  const css = getComputedStyle(document.documentElement);
+  const mute = css.getPropertyValue('--mute').trim() || '#667';
+  const line = css.getPropertyValue('--line').trim() || '#ddd';
+  let o = '';
+  S.forEach((s, k) => { if(!s.day) o += `<rect x="${x(k) - step/2}" y="0" width="${step}" height="${yTime - 12}" fill="var(--night)"/>`; });
+  for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00') o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
+  [0, 50, 100].forEach(v => {
+    o += `<line x1="${padL - step/2}" y1="${y(v)}" x2="${W - padR + step/2}" y2="${y(v)}" stroke="${line}" ${v ? 'stroke-dasharray="3 4"' : ''}/>`;
+    o += `<text class="yax" x="${W - 4}" y="${y(v) + (v === 100 ? 13 : -4)}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v} %</text>`;
+  });
+  // Sonnenschein: Strich oben, Länge = Minuten
+  S.forEach((s, k) => { const m = (s.sun ?? 0) / 60; if(m >= 1) o += `<rect x="${x(k) - step * .36}" y="${ySun}" width="${step * .72 * Math.min(m, 60) / 60}" height="7" rx="3.5" fill="#f5a800"/>`; });
+  o += `<text x="${padL - 14}" y="${ySun - 3}" font-size="10" font-weight="700" fill="${mute}">Sonne</text>`;
+  const runs = []; let cur = null;
+  S.forEach((s, k) => { if(s.cloud == null){ cur = null; return; } if(!cur) runs.push(cur = []); cur.push(k); });
+  runs.forEach(ks => {
+    const band = ks.filter(k => rng[k]);
+    if(band.length > 1) o += `<path d="M${band.map(k => `${x(k)},${y(rng[k][1]).toFixed(1)}`).join('L')}L${band.slice().reverse().map(k => `${x(k)},${y(rng[k][0]).toFixed(1)}`).join('L')}Z" fill="currentColor" opacity=".1"/>`;
+    const top = ks.map(k => `${x(k)},${y(S[k].cloud).toFixed(1)}`).join('L');
+    o += `<path d="M${x(ks[0])},${yBot}L${top}L${x(ks[ks.length - 1])},${yBot}Z" fill="currentColor" opacity=".22"/>`;
+    o += `<path d="M${top}" fill="none" stroke="currentColor" stroke-opacity=".65" stroke-width="2.2" stroke-linejoin="round"/>`;
+  });
+  S.forEach((s, k) => { if(k % 3 === 0 && s.cloud != null) o += `<text x="${x(k)}" y="${s.cloud > 80 ? y(s.cloud) + 18 : y(s.cloud) - 7}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor" stroke="var(--card)" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${Math.round(s.cloud)}</text>`; });
+  S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
+  setDayRow(svg, o, d, i0, N, x, step);
+  setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k], r = rng[k];
+    return {t: tWhen(d.times[i0 + k]), rows: [['Bewölkung', s.cloud != null ? `${Math.round(s.cloud)} % (${cloudWord(s.cloud)})` : '–'], ['Modelle', r ? `${Math.round(r[0])} bis ${Math.round(r[1])} %` : '–'], ['Sonne', s.sun != null ? Math.round(s.sun / 60) + ' min' : '–', '#f5a800']]}; });
+  // Kennzahlen: Sonnenstunden heute und morgen (Rest des Tages ab jetzt)
+  const day0 = d.times[i0].slice(0, 10);
+  const part = same => { const ks = S.map((_, k) => k).filter(k => (d.times[i0 + k].slice(0, 10) === day0) === same && (same || d.times[i0 + k].slice(0, 10) === S.map((_, j) => d.times[i0 + j].slice(0, 10)).find(v => v !== day0)));
+    const sun = ks.reduce((a, k) => a + (S[k].sun ?? 0), 0) / 3600, dc = vals(ks.filter(k => S[k].day).map(k => S[k].cloud));
+    return {sun, c: dc.length ? mean(dc) : null}; };
+  const a = part(true), b = part(false);
+  const cell = (lbl, p) => `<div><b>${fmt1(p.sun).replace(',0', '')} h</b><span>Sonne ${lbl}${p.c != null ? ` · tagsüber ${cloudWord(p.c)} (Ø ${Math.round(p.c)} %)` : ''}</span></div>`;
+  $('cloudHead').innerHTML = cell('heute (ab jetzt)', a) + cell('morgen', b);
+}
+
 /* ----- UV-Index: Balken nach WHO-Stufen ----- */
 function drawUV(d, i0){
   const svg = $('uvChart');
@@ -1271,7 +1323,7 @@ function renderRS(d, todayStr){
     });
     o += past(yT, yB);
     o += hourLbl(yB + 14);
-    const word = v => v < 15 ? 'sonnig' : v < 40 ? 'heiter' : v < 70 ? 'wolkig' : v < 90 ? 'stark bewölkt' : 'bedeckt';
+    const word = cloudWord;
     days.forEach((dy, j) => { const cx = xd(j) + 12 * pxh;
       const dayC = vals(S.slice(j * 24 + 8, j * 24 + 17).map(s => s.cloud));   // tagsüber 8 bis 16 Uhr
       if(!dayC.length) return;
@@ -3418,7 +3470,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 41;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 42;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
