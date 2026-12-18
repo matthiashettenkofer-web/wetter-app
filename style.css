@@ -682,3 +682,37 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .probe-box span{white-space:nowrap}
 .model-list .ord-btns{flex:none}
 .model-list label{min-width:0}
+
+/* ===== Version 48: aufgeräumt ===== */
+/* Kopf: in der App übernimmt die Leiste unten „Mehr“; aktualisiert wird beim Öffnen und unter „Mehr“ */
+.app-mode #refreshBtn,.app-mode #moreBtn{display:none}
+.stamp[hidden]{display:none}
+.stamp-more{margin:12px 2px 0;font-size:13px;color:var(--mute)}
+.stamp-more .link-btn{font-size:13px}
+/* ⓘ: kleine Optik, 44 px Tippfläche */
+.card-head .info-i{flex:none;width:44px;height:44px;margin:-8px -6px -8px auto;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center;cursor:pointer}
+.card-head .info-i span{width:24px;height:24px;border-radius:50%;border:1.5px solid currentColor;font:700 13px/21px Inter,system-ui,sans-serif;text-align:center;opacity:.7}
+.card.show-info .card-head .info-i span{background:var(--ink);color:var(--card);border-color:var(--ink);opacity:1}
+.card-head .info-i + *{margin-left:0}
+/* Quellen und Erklärtexte der 48-Stunden- und Tageskarte nur nach ⓘ */
+.card[data-sec=hours]:not(.show-info) .src,.card[data-sec=hours]:not(.show-info) .hint,
+.card[data-sec=days]:not(.show-info) .src,.card[data-sec=days]:not(.show-info) .hint{display:none}
+.card[data-sec=hours].show-info .pane-add > .hint{display:block}
+/* Einzelmodelle als kleiner Schalter */
+.pill-switch{position:relative;isolation:isolate;min-height:44px;padding:0 13px;font-size:13px;font-weight:700;cursor:pointer}
+.pill-switch input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.pill-switch::before{content:"";position:absolute;inset:7px 0;border-radius:999px;background:var(--soft);z-index:-1}
+.pill-switch:has(input:checked){color:var(--card)}
+.pill-switch:has(input:checked)::before{background:var(--rain)}
+.pill-switch:has(input:focus-visible)::before{outline:2px solid var(--rain);outline-offset:2px}
+/* Zuschalter: eine gleich breite Leiste */
+.tabs.addons{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;margin:0 0 10px;border-radius:12px;background:var(--soft);overflow:visible}
+.addons .tab{min-height:38px;padding:0 4px;border:0;border-radius:9px;background:none;color:var(--mute);font-size:14px;font-weight:700;box-shadow:none;text-align:center}
+.addons .tab::before,.addons .tab.on::before{content:none}
+.addons .tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(10,20,40,.14)}
+/* Tage: ohne Datumszeile, Regen nur Menge, Tendenz als feine Linie */
+.days .ddate{display:none}
+.days .drain > span{display:none}
+.trend-sep{background:none;border-top:1px dashed var(--line);border-radius:0;margin:6px 0 0;padding:8px 0 4px;font-size:12px;font-weight:600}
+/* Standard-Design: Rahmen statt Schatten */
+html:not([data-design]) .card,html:not([data-design]) .tile{box-shadow:none;border:1px solid var(--line)}

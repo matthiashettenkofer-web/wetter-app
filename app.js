@@ -478,7 +478,7 @@ async function loadNow(force = false){
       withTimeout(locate(), 10000).then(g => { if(cur === -1 && (g.lat !== old.lat || g.lon !== old.lon)) setTimeout(() => load(), 0); }).catch(() => {});
     }else{
       try{ await withTimeout(locate(), 10000); }
-      catch{ cur = 0; store.set('wx.cur', 0); $('stamp').textContent = 'Standort nicht freigegeben, zeige ' + favs[0].name; }
+      catch{ cur = 0; store.set('wx.cur', 0); setStamp('Standort nicht freigegeben, zeige ' + favs[0].name, true); }
     }
   }
   const loc = curLoc();
@@ -520,7 +520,7 @@ async function loadNow(force = false){
   }catch(e){
     loadInfo = {at: Date.now(), ok: false, msg: e?.name === 'AbortError' ? 'Zeitüberschreitung' : (e?.message || String(e))};
     if(!cached) showError('Vorhersage konnte nicht geladen werden (' + loadInfo.msg + '). Bitte Internetverbindung prüfen.');
-    else $('stamp').textContent = stampText(cached) + ' · nicht aktualisiert (' + loadInfo.msg + '), zeige letzten Stand';
+    else setStamp(stampText(cached) + ' · nicht aktualisiert (' + loadInfo.msg + '), zeige letzten Stand', true);
     // nach dem Aufwachen ist das Netz oft noch nicht bereit: in 5 Sekunden noch einmal versuchen
     clearTimeout(retryT); retryT = setTimeout(() => load(), 5000);
   }finally{
@@ -638,6 +638,8 @@ function dayName(s, todayStr){
 const dayShort = s => { const d = dateOf(s); return `${d.getDate()}.${d.getMonth() + 1}.`; };
 const compass = deg => deg == null ? '' : ['N','NO','O','SO','S','SW','W','NW'][Math.round(deg / 45) % 8];
 
+// Stand: normal nur unter „Mehr“; im Kopf nur, wenn etwas nicht stimmt (Fehler, Teilansicht)
+function setStamp(t, warn){ $('stamp').textContent = warn ? t : ''; $('stamp').hidden = !warn; $('stampMore').textContent = t; }
 function stampText(d){
   const t = new Date(d.at);
   return `Stand ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} · ${d.models.length} Modelle`;
@@ -669,8 +671,8 @@ function render(raw){
   $('nowIcon').innerHTML = iconSVG(nowS.code, nowS.day);
   $('nowTemp').textContent = r0(nowS.t) + '°';
   $('nowCond').textContent = c.t;
-  const uvT = d.uv?.dmax[todayIdx];
-  $('nowMeta').textContent = `Gefühlt ${r0(nowS.feel)}° · Heute ${r0(today.min)}° bis ${r0(today.max)}° · Wind ${r0(nowS.wind)} km/h ${compass(nowS.dir)}${uvT != null ? ` · UV bis ${uvCat(uvT).n}` : ''}`;
+  // Kopf knapp: Tiefst/Höchst stehen in der Tagesliste, UV in seiner Kachel
+  $('nowMeta').textContent = `Gefühlt ${r0(nowS.feel)}° · Wind ${r0(nowS.wind)} km/h ${compass(nowS.dir)}`;
   $('hero').className = 'hero ' + skyClass(c.k, nowS.day);
   document.documentElement.dataset.sky = skyClass(c.k, nowS.day).slice(4);   // Himmel für das Design „Atmosphäre“
   document.querySelector('meta[name=theme-color]').content = design === 'edel' ? '#141822' : design === 'clean' ? '#ffffff' : design === 'atmo' ? (getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim() || '#2f4a6a') : nowS.day ? '#2a6fb8' : '#0b1430';
@@ -679,9 +681,10 @@ function render(raw){
   renderSources(d, i0);
   $('meanLabel').textContent = weighted ? 'gewichtetes Mittel der Modelle (Regionalmodelle zählen in den ersten 48 Stunden doppelt, danach ECMWF)' : 'Mittel aller Modelle';
   let st = stampText(raw);
-  if(d.filtered) st += ` · Ansicht: ${d.models.map(id => MODELS.find(m => m.id === id).name).join(', ')}`;
-  if(d.failed?.length) st += ` · nicht erreichbar: ${d.failed.join(', ')}`;
-  $('stamp').textContent = st;
+  let note = '';
+  if(d.filtered) note += ` · Ansicht: ${d.models.map(id => MODELS.find(m => m.id === id).name).join(', ')}`;
+  if(d.failed?.length) note += ` · nicht erreichbar: ${d.failed.join(', ')}`;
+  setStamp(st + note, !!note);
 
   renderLegend(d);
   drawHours(d, i0);
@@ -811,6 +814,9 @@ function renderSources(d, i0){
 document.addEventListener('click', e => { if(e.target.closest('p.src[data-src]')) openInfo(); });
 // Überschrift einer zugeschalteten Grafik antippen: Erklärtext ein- und ausblenden
 document.addEventListener('click', e => { const h = e.target.closest('.pane-add > .pane-h'); if(h) h.parentElement.classList.toggle('show-hint'); });
+// ⓘ in der Kartenüberschrift: Erklärungen und Quellenzeilen der Karte ein-/ausblenden
+document.addEventListener('click', e => { const b = e.target.closest('.card-head .info-i'); if(!b) return;
+  const on = b.closest('.card').classList.toggle('show-info'); b.setAttribute('aria-expanded', on); });
 
 /* ----- Modellfächer im Kopf (Design „Atmosphäre“): alle Modellkurven der nächsten 24 Stunden ----- */
 function renderFan(d, i0){
@@ -847,7 +853,8 @@ function drawHours(d, i0){
   const S = [];
   for(let k = 0; k < N; k++){ const s = hourStats(d, i0 + k); S.push({...s, pr: rainP(d, i0 + k, s)}); }
   const rainRow = !addons.includes('rain');   // sonst steht der Niederschlag ausführlich direkt darunter
-  const step = 46, padL = 26, padR = 26, H = rainRow ? 320 : 240;
+  const dry = S.every(s => (s.p ?? 0) < RAIN_MM && (s.pr ?? 0) < .1);   // trocken: nur eine Textzeile statt leerer Balkenreihe
+  const step = 46, padL = 26, padR = 26, H = rainRow ? (dry ? 262 : 320) : 240;
   const W = padL + padR + step * (N - 1);
   $('tempRainHint').hidden = !rainRow;
   svg.setAttribute('width', W);
@@ -924,7 +931,8 @@ function drawHours(d, i0){
   // Niederschlag unten: Balken = Menge je Stunde (Mittel), Zahl darunter = Wahrscheinlichkeit
   const yRT = 262, yRB = 296, yPr = 313;
   const pMax = Math.max(2, ...S.map(s => s.p ?? 0));
-  if(rainRow){
+  if(rainRow && dry) o += `<text x="4" y="${H - 10}" font-size="12" font-weight="700" fill="${mute}">Niederschlag: trocken in den nächsten ${N} Stunden</text>`;
+  if(rainRow && !dry){
   o += `<line x1="0" y1="${yRB}" x2="${W}" y2="${yRB}" stroke="${line}"/>`;
   o += `<text x="4" y="${yRT - 20}" font-size="11" font-weight="700" fill="${mute}">Niederschlag mm/h · Wahrscheinlichkeit</text>`;
   S.forEach((s, k) => {
@@ -1241,6 +1249,7 @@ function renderDays(d, todayStr, nowT){
   const lo = Math.min(...list.map(x => x.s.minLo)), hi = Math.max(...list.map(x => x.s.maxHi));
   const pct = v => ((v - lo) / (hi - lo || 1) * 100).toFixed(1);
   const open = null;
+  $('h10').textContent = `${list.length} Tage`;
   $('days').innerHTML = list.map(({date, j, s}) => {
     const dp = useEns(d) ? d.ens.dprob[j] : null;
     const share = dp != null ? dp : (s.pN ? s.wetN / s.pN : 0);
@@ -3547,6 +3556,7 @@ function openDaySheet(date){
 
 /* ----- Mehr ----- */
 $('moreBtn').addEventListener('click', () => $('moreDlg').showModal());
+$('refreshMore').addEventListener('click', () => { $('moreDlg').close(); $('refreshBtn').click(); });
 $('moreDlg').addEventListener('click', e => {
   const b = e.target.closest('[data-more]'); if(!b) return;
   $('moreDlg').close();
@@ -3590,7 +3600,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 47;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 48;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';

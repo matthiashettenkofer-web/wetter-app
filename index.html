@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="47">
+<meta name="app-ver" content="48">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -116,12 +116,12 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
   <nav data-sec="chips" class="chips scroll" id="chips" aria-label="Wettermodelle auswählen"></nav>
   <section class="card" data-sec="hours" aria-labelledby="h48">
     <div class="card-head">
-      <h2 id="h48">Nächste 48 Stunden</h2>
-      <label class="switch" id="modelSwitch"><input type="checkbox" id="showModels"> Einzelmodelle</label>
+      <h2 id="h48">48 Stunden</h2>
+      <button type="button" class="info-i" aria-label="Erklärung und Quellen" aria-expanded="false"><span aria-hidden="true">i</span></button>
+      <label class="switch pill-switch" id="modelSwitch" title="Einzelmodelle zeigen"><input type="checkbox" id="showModels"> Modelle</label>
     </div>
     <div class="tabs addons" id="tabs" role="group" aria-label="Weitere Grafiken unter der Temperatur zuschalten">
-      <span class="addon-l">Dazu:</span>
-      <button class="tab" data-add="rain" aria-pressed="false">Niederschlag</button>
+            <button class="tab" data-add="rain" aria-pressed="false" aria-label="Niederschlag">Regen</button>
       <button class="tab" data-add="cloud" aria-pressed="false">Wolken</button>
       <button class="tab" data-add="wind" aria-pressed="false">Wind</button><button class="tab" data-add="uv" aria-pressed="false">UV</button>
     </div>
@@ -188,6 +188,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
 
   <section class="card" data-sec="days" aria-labelledby="h10">
     <div class="card-head"><h2 id="h10">Nächste Tage</h2>
+      <button type="button" class="info-i" aria-label="Erklärung und Quellen" aria-expanded="false"><span aria-hidden="true">i</span></button>
       <div class="seg" id="dayViews" role="tablist" aria-label="Tagesansicht">
         <button role="tab" data-dview="list">Liste</button><button role="tab" data-dview="strip">Verlauf</button>
       </div>
@@ -266,6 +267,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
     <button type="button" data-more="widget"><b>Widget fürs iPhone</b><small>Wetter auf Start- und Sperrbildschirm, mit Scriptable</small></button>
     <button type="button" id="shareBtn"><b>Teilen</b><small>Aktuelles Wetter als Text senden</small></button>
   </div>
+  <p class="stamp-more"><span id="stampMore"></span> <button type="button" id="refreshMore" class="link-btn">Jetzt aktualisieren</button></p>
   <p class="app-ver" id="appVer"></p>
   <details class="sources"><summary>Quellen und Lizenzen</summary>
   <div class="foot">
