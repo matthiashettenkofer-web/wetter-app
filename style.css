@@ -649,3 +649,13 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .pane-add .rain-head b{margin-right:6px}
 .pane-add .verdict{font-weight:600}
 .card[data-sec="hours"] .hint.clamp:not(.open){-webkit-line-clamp:1}
+/* Quellenzeile unter den Grafiken (antippen öffnet „Wetterdienste erklärt“) */
+.src{margin:6px 0 2px;font-size:12px;line-height:1.4;color:var(--mute);cursor:pointer}
+.src b{font-weight:700}
+.src .src-more{color:var(--rain);font-weight:700;white-space:nowrap}
+.src .src-more::after{content:" ›"}
+.src:empty{display:none}
+.src-map{margin:6px 0 10px;font-size:14px}
+.src-map dt{font-weight:700;margin-top:10px}
+.src-map dt:first-child{margin-top:0}
+.src-map dd{margin:2px 0 0;color:var(--mute);line-height:1.4}

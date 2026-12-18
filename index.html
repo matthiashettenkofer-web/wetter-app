@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mehrmodell-Wetter</title>
 <meta name="description" content="Wettervorhersage für die nächsten Stunden und Tage aus mehreren Wettermodellen (DWD ICON, ECMWF, MeteoSwiss, GeoSphere, Météo-France, GFS) mit Mittelwert und Streuung.">
-<meta name="app-ver" content="43">
+<meta name="app-ver" content="44">
 <meta name="theme-color" content="#2a6fb8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -128,18 +128,21 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
     <div id="pane-temp">
       <div id="legend" class="legend" hidden></div>
       <div class="scroll chart-wrap"><svg id="hourChart" class="hour-chart" role="img" aria-label="Temperatur der nächsten 48 Stunden"></svg></div>
+      <p class="src" data-src="temp"></p>
       <p class="hint">Kurve = <span id="meanLabel">Mittel aller Modelle</span>, graue Fläche = Spanne zwischen kältestem und wärmstem Modell. Darunter: Sonnenauf- und -untergang<span id="tempRainHint">, ganz unten der Niederschlag (Balken = Menge je Stunde, blau Regen, hell Schnee; Prozent = Wahrscheinlichkeit ab 10 %)</span>.</p>
     </div>
     <div id="pane-rain" class="pane-add" hidden>
       <h3 class="rs-h pane-h">Niederschlag</h3>
       <div id="rainHead" class="rain-head"></div>
       <div class="scroll chart-wrap"><svg id="rainChart" class="rain-chart" role="img" aria-label="Niederschlagswahrscheinlichkeit und -menge der nächsten 48 Stunden"></svg></div>
+      <p class="src" data-src="rain"></p>
       <p id="rainHint" class="hint"></p>
     </div>
     <div id="pane-cloud" class="pane-add" hidden>
       <h3 class="rs-h pane-h">Bewölkung</h3>
       <div id="cloudHead" class="rain-head wind-head"></div>
       <div class="scroll chart-wrap"><svg id="cloudChart" class="wind-chart" role="img" aria-label="Bewölkung der nächsten 48 Stunden"></svg></div>
+      <p class="src" data-src="cloud"></p>
       <p class="hint">Dunkle Fläche = mittlere Bewölkung aller Modelle (Anteil des Himmels, der von Wolken bedeckt ist), helle Fläche = Spanne vom klarsten bis zum trübsten Modell. Gelbe Striche oben = Sonnenschein in der Stunde (voll = 60 Minuten).</p>
     </div>
     <div id="pane-wind" class="pane-add" hidden>
@@ -147,6 +150,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <div id="windHead" class="rain-head wind-head"></div>
       <p id="windVerdict" class="verdict"></p>
       <div class="scroll chart-wrap"><svg id="windChart" class="wind-chart" role="img" aria-label="Wind und Böen der nächsten 48 Stunden"></svg></div>
+      <p class="src" data-src="wind"></p>
       <p class="hint">Breite helle Balken = Böen, schmale kräftige Balken = Mittelwind (km/h). Gestrichelte Linien = DWD-Warnschwellen: 50 Windböen, 65 Sturmböen, 90 schwere Sturmböen, 105 orkanartige Böen. Pfeile zeigen, wohin der Wind weht.</p>
     </div>
     <div id="pane-uv" class="pane-add" hidden>
@@ -154,7 +158,8 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <div id="uvHead" class="rain-head wind-head"></div>
       <p id="uvVerdict" class="verdict"></p>
       <div class="scroll chart-wrap"><svg id="uvChart" class="wind-chart" role="img" aria-label="UV-Index der nächsten 48 Stunden"></svg></div>
-      <p class="hint">UV-Index nach WHO: 0–2 niedrig, 3–5 mäßig, 6–7 hoch, 8–10 sehr hoch, ab 11 extrem. Quelle: Copernicus-Atmosphärendienst CAMS (rechnet Ozon und Wolken ein) für die ersten 5 Tage, danach NOAA GFS. Ein Wert für alle Modelle.</p>
+      <p class="src" data-src="uv"></p>
+      <p class="hint">UV-Index nach WHO: 0–2 niedrig, 3–5 mäßig, 6–7 hoch, 8–10 sehr hoch, ab 11 extrem. CAMS rechnet Ozon und Wolken ein.</p>
     </div>
   </section>
 
@@ -196,6 +201,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
       <h3 class="rs-h">Bewölkung <small>Anteil des Himmels · helle Fläche: Spanne der Modelle</small></h3>
       <div class="scroll chart-wrap rs-wrap"><svg id="rsCloud" class="rs-chart" role="img" aria-label="Bewölkung je Stunde für 7 Tage"></svg></div>
     </div>
+    <p class="src" data-src="days"></p>
     <p class="hint" id="dayHint">Tippe auf einen Tag für Stundenverlauf und Modelle.</p>
   </section>
 
@@ -264,6 +270,7 @@ if(document.documentElement.classList.contains('app-mode') && (navigator.standal
   <div class="foot">
     <p><button id="infoLink" class="link-btn">Wetterdienste erklärt: Quellen, Begriffe, Zuverlässigkeit</button></p>
     <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0). Warnungen und MOSMIX-Stationsvorhersage: Deutscher Wetterdienst über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>. Pollenflug: Deutscher Wetterdienst (Pollenflug-Gefahrenindex), außerhalb Deutschlands CAMS über Open-Meteo. UV-Index: Copernicus Atmosphere Monitoring Service (CAMS) und NOAA GFS über Open-Meteo. Karten: <a href="https://maps.dwd.de/" target="_blank" rel="noopener">GeoServer des DWD</a> (Geodatenzugangsgesetz/GeoNutzV), Grundkarte TopPlusOpen © BKG (dl-de/by-2-0), Kartenbibliothek <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>. Modelle: Deutscher Wetterdienst (ICON), ECMWF, GeoSphere Austria, MeteoSwiss, Météo-France, UK Met Office, NOAA (GFS) u. a.</p>
+    <p>Niederschlag, Bewölkung, Sonnenscheindauer, Wind und Temperatur: gewichtetes Mittel der Modelle über Open-Meteo, dazu DWD MOSMIX über Bright Sky. Regenwahrscheinlichkeit: Ensembles DWD ICON-EPS und ECMWF über Open-Meteo. Welcher Wert woher kommt, steht unter jeder Grafik und unter „Wetterdienste erklärt“.</p>
     <p>Regen-Ansage, Schnee, Glätte, Details und Ortsvergleich: Open-Meteo (Modellmix, in Mitteleuropa ICON-D2/ICON des DWD). Luftqualität: Copernicus CAMS über Open-Meteo. Messwerte für die Trefferquote: DWD-Stationen über Bright Sky.</p>
     <p>Die Werte sind Rohdaten der Modelle, keine von Meteorologen geprüfte Vorhersage.</p>
   </div>

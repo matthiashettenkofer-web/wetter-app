@@ -500,8 +500,9 @@ async function loadNow(force = false){
     merged.at = Date.now();
     merged.sig = sig;
     merged.failed = res.map((r, i) => r.status === 'rejected' ? models[i].name : null).filter(Boolean);
-    const ens = (await ensP).filter(r => r.status === 'fulfilled').map(r => r.value);
+    const ensR = await ensP, ens = ensR.filter(r => r.status === 'fulfilled').map(r => r.value);
     merged.ens = ensProb(ens, merged.times, merged.days);
+    if(merged.ens) merged.ens.src = ENS_MODELS.filter((_, i) => ensR[i].status === 'fulfilled');
     merged.uv = uvSeries(await uvP, merged.times, merged.days);
     pruneCache();
     store.set(key, merged);
@@ -665,6 +666,7 @@ function render(raw){
   document.querySelector('meta[name=theme-color]').content = design === 'edel' ? '#141822' : design === 'clean' ? '#ffffff' : design === 'atmo' ? (getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim() || '#2f4a6a') : nowS.day ? '#2a6fb8' : '#0b1430';
   $('summary').textContent = summary(d, i0);
   renderFan(d, i0);
+  renderSources(d, i0);
   $('meanLabel').textContent = weighted ? 'gewichtetes Mittel der Modelle (Regionalmodelle zählen in den ersten 48 Stunden doppelt, danach ECMWF)' : 'Mittel aller Modelle';
   let st = stampText(raw);
   if(d.filtered) st += ` · Ansicht: ${d.models.map(id => MODELS.find(m => m.id === id).name).join(', ')}`;
@@ -774,6 +776,29 @@ function stickDays(svg){
   }
 }
 document.addEventListener('scroll', e => { const svg = e.target.firstElementChild; if(svg?._days) stickDays(svg); }, {capture: true, passive: true});
+
+/* ----- Quellenzeile unter jeder Grafik: nennt nur Modelle, die für diesen Wert wirklich Daten geliefert haben ----- */
+const ENS_NAME = {dwd_icon_seamless_eps: 'DWD ICON-EPS', ecmwf_ifs025_ensemble: 'ECMWF-Ensemble'};
+function srcModels(d, v, i0, n){
+  return d.models.filter((_, mi) => { const a = d.H[v]?.[mi]; if(!a) return false; for(let k = i0; k < Math.min(a.length, i0 + n); k++) if(a[k] != null) return true; return false; })
+    .map(id => MODELS.find(m => m.id === id)?.name || id);
+}
+function renderSources(d, i0){
+  // kurz halten: welche Modelle genau, steht im Infoblatt („Gerade geladen“)
+  const L = (v, n = 48) => { const m = srcModels(d, v, i0, n).length; return m === 1 ? '1 Modell' : m + ' Modellen'; };
+  const ens = useEns(d) ? `${d.ens.n} Ensemble-Läufen (${(d.ens.src || ENS_MODELS).map(id => ENS_NAME[id] || id).join(', ')})` : 'den gewählten Modellen';
+  const mos = d.mos && d.models.includes('dwd_mosmix');
+  const T = {
+    temp: `Mittel aus ${L('temperature_2m')}`,
+    rain: `Menge aus ${L('precipitation')}, Wahrscheinlichkeit aus ${ens}${mos ? ', grün: DWD MOSMIX' : ''}`,
+    cloud: `Bewölkung und Sonne aus ${L('cloud_cover')}`,
+    wind: `Mittel aus ${L('wind_speed_10m')}${(alerts?.list || []).some(isWind) ? ', Warnband: DWD' : ''}`,
+    uv: 'CAMS (5 Tage), danach NOAA GFS',
+    days: `Mittel aus ${L('temperature_2m', d.times.length)}, Regenwahrscheinlichkeit aus ${ens}`
+  };
+  document.querySelectorAll('p.src[data-src]').forEach(p => { const t = T[p.dataset.src]; if(t != null) p.innerHTML = `<b>Quelle:</b> ${t} <span class="src-more">Details</span>`; });
+}
+document.addEventListener('click', e => { if(e.target.closest('p.src[data-src]')) openInfo(); });
 
 /* ----- Modellfächer im Kopf (Design „Atmosphäre“): alle Modellkurven der nächsten 24 Stunden ----- */
 function renderFan(d, i0){
@@ -1519,6 +1544,20 @@ const CONCEPTS = [
   ['Satellitenbild', 'Der europäische Wettersatellit Meteosat steht in 36 000 km Höhe über dem Äquator und fotografiert Europa alle 15 Minuten. Tagsüber sieht man die Wolken ähnlich wie mit dem Auge, nachts im Infrarot: Dabei erscheinen kalte, hohe Wolkenobergrenzen hell, tiefer Nebel ist kaum zu sehen.'],
   ['Spanne und Einigkeit', 'Die helle Fläche in der Temperaturgrafik reicht vom kältesten bis zum wärmsten Modell. Je breiter, desto unsicherer. Der Abschnitt „Wie einig sind sich die Modelle?“ fasst das pro Tag zusammen.']
 ];
+const SRC_MAP = [
+  ['Temperatur, gefühlte Temperatur', 'Gewichtetes Mittel der eingeschalteten Modelle; die Spanne zeigt kältestes und wärmstes Modell.'],
+  ['Niederschlagsmenge', 'Gewichtetes Mittel der Modelle je Stunde; der Strich über dem Balken ist das Modell mit der größten Menge.'],
+  ['Regenwahrscheinlichkeit', 'Anteil der Ensemble-Läufe von DWD ICON-EPS und ECMWF-Ensemble mit mindestens 0,1 mm in der Stunde. Sind nicht alle Modelle gewählt: Anteil der gewählten Modelle. Zusätzlich die eigene Wahrscheinlichkeit von DWD MOSMIX.'],
+  ['Regen in den nächsten 2 Stunden', 'Viertelstundenwerte von Open-Meteo (in Mitteleuropa vor allem DWD ICON-D2).'],
+  ['Bewölkung', 'Gesamtbewölkung (Anteil des Himmels mit Wolken) je Modell, gewichtet gemittelt; die helle Fläche ist die Spanne der Modelle.'],
+  ['Sonnenscheindauer', 'Minuten Sonnenschein je Stunde je Modell, gewichtet gemittelt; bei MOSMIX statistisch für die Station vorhergesagt. Sonnenauf- und -untergang astronomisch berechnet.'],
+  ['Wind und Böen', 'Mittelwind und Richtung als gewichtetes Mittel, Böen als Median der Modelle.'],
+  ['UV-Index', 'Copernicus-Atmosphärendienst CAMS (5 Tage), danach NOAA GFS.'],
+  ['Warnungen', 'Amtliche Warnungen des Deutschen Wetterdienstes je Gemeinde.'],
+  ['Radar, Satellit, Blitze, Modellkarten', 'GeoServer des Deutschen Wetterdienstes.'],
+  ['Pollenflug', 'Pollenflug-Gefahrenindex des DWD; außerhalb Deutschlands CAMS.'],
+  ['Rückblick', 'Reanalyse ERA5/ERA5-Land von Copernicus und Analysen des ECMWF; Trefferquote mit Messwerten von DWD-Stationen.']
+];
 const DETAILS = {
   dwd_mosmix:               {who: 'Deutscher Wetterdienst (Offenbach)', grid: 'Punktvorhersage für rund 5.400 Stationen, dicht in Deutschland', range: '10 Tage', pro: 'Statistisch an Messwerten korrigiert, besonders gut bei Temperatur und Tageshöchst- und Tiefstwerten. Eigene Regenwahrscheinlichkeit.', con: 'Gilt für den Standort der Station, nicht genau für deinen Ort. Niederschlag eher geglättet, einzelne Gewitter schwer zu treffen.', how: 'Über den freien Dienst Bright Sky'},
   dwd_icon_seamless:        {who: 'Deutscher Wetterdienst', grid: 'ICON-D2 2 km (bis 2 Tage), ICON-EU 7 km (bis 5 Tage), danach ICON global 13 km', range: 'ca. 7 Tage', pro: 'Für Deutschland optimiert, sehr fein in den ersten 48 Stunden, ICON-D2 wird alle 3 Stunden neu gerechnet und nutzt Radardaten.', con: 'Nach 2 Tagen gröber; mittelfristig etwas schwächer als ECMWF.', how: 'Open-Meteo (Open Data des DWD)'},
@@ -1549,6 +1588,10 @@ function renderInfo(){
   const st = data?.mos?.station;
   $('infoBody').innerHTML = `
     <section><h3>Die wichtigsten Begriffe</h3>${CONCEPTS.map(([t, x]) => `<details class="info-item"><summary>${t}</summary><p>${x}</p></details>`).join('')}</section>
+    <section><h3>Welcher Wert woher kommt</h3>
+      <dl class="src-map">${SRC_MAP.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      ${data ? `<p class="hint"><b>Gerade geladen für ${esc(curLoc()?.name || 'diesen Ort')}:</b> ${data.models.map(id => esc(MODELS.find(m => m.id === id)?.name || id)).join(', ')}${data.mos?.station ? ` (MOSMIX-Station ${esc(data.mos.station.name)}, ${data.mos.station.dist} km entfernt)` : ''}${data.ens ? `; Regenwahrscheinlichkeit aus ${data.ens.n} Ensemble-Läufen (${(data.ens.src || ENS_MODELS).map(id => ENS_NAME[id] || id).join(', ')})` : ''}${data.failed?.length ? `; nicht erreichbar: ${data.failed.map(esc).join(', ')}` : ''}.</p>` : ''}
+      <p class="hint">Abgerufen über Open-Meteo (Modelle, Ensembles, UV, Pollen außerhalb Deutschlands, Rückblick) und Bright Sky (DWD MOSMIX, Warnungen, Stationsmessungen). Die Karten kommen direkt vom DWD.</p></section>
     <section><h3>Die Quellen in dieser App</h3><p class="hint">Alle sind offene Daten staatlicher Wetterdienste und für private Nutzung kostenlos. Tippe auf eine Quelle für Details.</p>
     ${MODELS.map(m => { const d = DETAILS[m.id]; if(!d) return ''; return `<details class="info-item">
       <summary><span class="dot" style="background:${m.c}"></span>${esc(m.name)}<small>${modelOn[m.id] ? 'geladen' : 'aus'} · Gewicht ${wTxt(m.w[0])} / ${wTxt(m.w[1])}</small></summary>
@@ -3468,7 +3511,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 43;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 44;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
