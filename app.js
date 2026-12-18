@@ -740,6 +740,9 @@ function renderLegend(d){
 const DAYROW = 30;
 function setDayRow(svg, o, d, i0, N, x, step){
   const vb = svg.getAttribute('viewBox').split(' ').map(Number), W = vb[2], H = vb[3];
+  if(svg.closest('.pane-add')){   // zugeschaltete Grafik: Tage stehen schon über der Temperatur, Mitternacht als Linie
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px'; svg.innerHTML = o; svg._days = null; return;
+  }
   const today = d.times[d._i0 ?? i0].slice(0, 10);
   const segs = []; let a = 0;
   for(let k = 1; k <= N; k++) if(k === N || hh(d.times[i0 + k]) === '00'){ segs.push([a, k - 1]); a = k; }
@@ -807,13 +810,13 @@ function drawHours(d, i0){
   const S = [];
   for(let k = 0; k < N; k++){ const s = hourStats(d, i0 + k); S.push({...s, pr: rainP(d, i0 + k, s)}); }
   const rainRow = !addons.includes('rain');   // sonst steht der Niederschlag ausführlich direkt darunter
-  const step = 46, padL = 26, padR = 26, H = rainRow ? 370 : 290;
+  const step = 46, padL = 26, padR = 26, H = rainRow ? 342 : 262;
   const W = padL + padR + step * (N - 1);
   $('tempRainHint').hidden = !rainRow;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
-  const yLbl = 18, yTop = 96, yBot = 212, ySun = 246;
+  const yLbl = 18, yTop = 84, yBot = 194, ySun = 224;
   let lo = Math.min(...S.map(s => s.tmin ?? Infinity)), hi = Math.max(...S.map(s => s.tmax ?? -Infinity));
   if(!isFinite(lo)){ lo = 0; hi = 10; }
   if(hi - lo < 6){ const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; }
@@ -879,7 +882,7 @@ function drawHours(d, i0){
     o += `<text x="${cx}" y="${ySun + 24}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${t}</text>`;
   });
   // Niederschlag unten: Balken = Menge je Stunde (Mittel), Zahl darunter = Wahrscheinlichkeit
-  const yRT = 308, yRB = 346, yPr = 363;
+  const yRT = 284, yRB = 318, yPr = 335;
   const pMax = Math.max(2, ...S.map(s => s.p ?? 0));
   if(rainRow){
   o += `<line x1="0" y1="${yRB}" x2="${W}" y2="${yRB}" stroke="${line}"/>`;
@@ -908,14 +911,14 @@ function drawRain(d, i0){
   const S = [];
   for(let k = 0; k < N; k++){ const s = hourStats(d, i0 + k); S.push({...s, pr: rainP(d, i0 + k, s)}); }
   const step = 46, padL = 26, padR = 26;   // wie die Temperatur: Stunden stehen untereinander
-  const W = padL + padR + step * (N - 1), H = 270;
+  const W = padL + padR + step * (N - 1), H = 162;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
-  const yPrTop = 26, yPrBot = 110, yMmTop = 150, yMmBot = 232, yTime = 258;
-  const yPr = v => yPrBot - v * (yPrBot - yPrTop);
+  const yTop = 26, yBot = 128, yTime = 150;   // ein Feld: Balken = Menge, Linie = Wahrscheinlichkeit
+  const yPr = v => yBot - v * (yBot - yTop);
   const pMax = Math.max(1, ...S.map(s => s.pmax ?? 0));
-  const yMm = v => yMmBot - Math.min(v, pMax) / pMax * (yMmBot - yMmTop);
+  const yMm = v => yBot - Math.min(v, pMax) / pMax * (yBot - yTop);
   const css = getComputedStyle(document.documentElement);
   const mute = css.getPropertyValue('--mute').trim() || '#667';
   const line = css.getPropertyValue('--line').trim() || '#ddd';
@@ -924,35 +927,30 @@ function drawRain(d, i0){
   for(let k = 1; k < N; k++) if(hh(d.times[i0 + k]) === '00'){
     o += `<line x1="${x(k) - step/2}" y1="0" x2="${x(k) - step/2}" y2="${yTime - 12}" stroke="${line}" stroke-width="1.5"/>`;
   }
-  // Wahrscheinlichkeit: Hilfslinien 50 % / 100 %
   [0, .5, 1].forEach(v => {
     o += `<line x1="${padL - step/2}" y1="${yPr(v)}" x2="${W - padR + step/2}" y2="${yPr(v)}" stroke="${line}" stroke-dasharray="${v === 0 ? '' : '3 4'}"/>`;
-    o += `<text class="yax" x="${W - 4}" y="${yPr(v) + 4}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v * 100} %</text>`;
+    o += `<text class="yax" x="${W - 4}" y="${yPr(v) + (v === 1 ? 12 : -3)}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v * 100} %</text>`;
   });
-  o += `<text x="${padL - 14}" y="${yPrTop - 8}" font-size="12" font-weight="700" fill="${mute}">Wahrscheinlichkeit</text>`;
+  o += `<text x="${padL - 14}" y="14" font-size="11" font-weight="700" fill="${mute}">Balken: Menge mm/h (oben = ${fmt1(pMax)} mm) · Linie: Wahrscheinlichkeit</text>`;
+  S.forEach((s, k) => {
+    if(s.pmax == null || s.pmax < RAIN_MM) return;
+    const col = s.snow > 0.05 ? 'var(--snow)' : 'var(--rain)';
+    const h = Math.max(2, yBot - yMm(s.p ?? 0));
+    o += `<rect x="${x(k) - step * .34}" y="${yBot - h}" width="${step * .68}" height="${h}" rx="3" fill="${col}" opacity=".8"/>`;
+    o += `<line x1="${x(k) - step * .3}" y1="${yMm(s.pmax)}" x2="${x(k) + step * .3}" y2="${yMm(s.pmax)}" stroke="${col}" stroke-width="2" opacity=".55"/>`;
+  });
   const pts = S.map((s, k) => s.pr == null ? null : [x(k), yPr(s.pr)]).filter(Boolean);
   if(pts.length){
-    o += `<path d="M${pts[0][0]},${yPrBot} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${yPrBot}Z" fill="var(--rain)" opacity=".16"/>`;
-    o += `<path d="M${pts.map(p => p.join(',')).join(' L')}" fill="none" stroke="var(--rain)" stroke-width="2.6" stroke-linejoin="round"/>`;
+    o += `<path d="M${pts[0][0]},${yBot} L${pts.map(p => p.join(',')).join(' L')} L${pts[pts.length - 1][0]},${yBot}Z" fill="var(--rain)" opacity=".1"/>`;
+    o += `<path d="M${pts.map(p => p.join(',')).join(' L')}" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="2.2" stroke-linejoin="round"/>`;
   }
   if(d.mos && d.models.includes('dwd_mosmix')){
     const mp = S.map((_, k) => { const v = d.mos.prob[i0 + k]; return v == null ? null : `${x(k)},${yPr(v)}`; });
     let path = '', pen = false;
     mp.forEach(pt => { if(pt){ path += (pen ? ' L' : ' M') + pt; pen = true; } else pen = false; });
-    if(path) o += `<path d="${path}" fill="none" stroke="#0f9d58" stroke-width="2.2" stroke-dasharray="5 4"/>`;
+    if(path) o += `<path d="${path}" fill="none" stroke="#0f9d58" stroke-width="2" stroke-dasharray="5 4"/>`;
   }
-  S.forEach((s, k) => { if(k % 3 === 0 && s.pr != null && s.pr >= .05) o += `<text x="${x(k)}" y="${yPr(s.pr) - 7}" text-anchor="middle" font-size="12" font-weight="800" fill="var(--rain)">${Math.round(s.pr * 100)}</text>`; });
-  // Menge
-  o += `<line x1="${padL - step/2}" y1="${yMmBot}" x2="${W - padR + step/2}" y2="${yMmBot}" stroke="${line}"/>`;
-  o += `<text x="${padL - 14}" y="${yMmTop - 12}" font-size="12" font-weight="700" fill="${mute}">Menge mm/h (Balken: Mittel, Strich: höchstes Modell)</text>`;
-  S.forEach((s, k) => {
-    if(s.pmax == null || s.pmax < RAIN_MM) return;
-    const col = s.snow > 0.05 ? 'var(--snow)' : 'var(--rain)';
-    const h = Math.max(2, yMmBot - yMm(s.p ?? 0));
-    o += `<rect x="${x(k) - step * .34}" y="${yMmBot - h}" width="${step * .68}" height="${h}" rx="3" fill="${col}"/>`;
-    o += `<line x1="${x(k) - step * .3}" y1="${yMm(s.pmax)}" x2="${x(k) + step * .3}" y2="${yMm(s.pmax)}" stroke="${col}" stroke-width="2" opacity=".6"/>`;
-    if(s.p >= 0.2 && k % 2 === 0) o += `<text x="${x(k)}" y="${Math.min(yMmBot - h, yMm(s.pmax)) - 5}" text-anchor="middle" font-size="11" font-weight="800" fill="${col}">${fmt1(s.p)}</text>`;
-  });
+  S.forEach((s, k) => { if(k % 3 === 0 && s.pr != null && s.pr >= .05) o += `<text x="${x(k)}" y="${Math.max(yPr(s.pr) - 6, yTop - 2)}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor" stroke="var(--card)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${Math.round(s.pr * 100)}</text>`; });
   S.forEach((s, k) => { if(k % 3 === 0) o += `<text x="${x(k)}" y="${yTime + 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${mute}">${k === 0 ? 'Jetzt' : hh(d.times[i0 + k])}</text>`; });
   setDayRow(svg, o, d, i0, N, x, step);
   setProbe(svg, S.map((_, k) => x(k)), k => { const s = S[k], mp = d.mos?.prob?.[i0 + k];
@@ -996,11 +994,11 @@ function drawWind(d, i0){
   const S = [];
   for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
   const step = 46, padL = 26, padR = 26;   // wie die Temperatur: Stunden stehen untereinander
-  const W = padL + padR + step * (N - 1), H = 300;
+  const W = padL + padR + step * (N - 1), H = 228;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
-  const yTop = 34, yBot = 222, yArrow = 244, yTime = 288;
+  const yTop = 32, yBot = 152, yArrow = 172, yTime = 218;
   const gMax = Math.max(75, ...S.map(s => (s.gust ?? 0) + 8));
   const y = v => yBot - Math.min(v, gMax) / gMax * (yBot - yTop);
   const css = getComputedStyle(document.documentElement);
@@ -1071,11 +1069,11 @@ function drawCloud(d, i0){
   const N = Math.min(48, d.times.length - i0);
   const S = []; for(let k = 0; k < N; k++) S.push(hourStats(d, i0 + k));
   const step = 46, padL = 26, padR = 26;   // wie die Temperatur
-  const W = padL + padR + step * (N - 1), H = 236;
+  const W = padL + padR + step * (N - 1), H = 156;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
-  const ySun = 14, yTop = 40, yBot = 192, yTime = 224;
+  const ySun = 12, yTop = 34, yBot = 120, yTime = 144;
   const y = v => yBot - Math.min(Math.max(v, 0), 100) / 100 * (yBot - yTop);
   const rng = S.map((_, k) => { const v = cc ? vals(cc.map(a => a[i0 + k])) : []; return v.length ? [Math.min(...v), Math.max(...v)] : null; });
   const css = getComputedStyle(document.documentElement);
@@ -1128,11 +1126,11 @@ function drawUV(d, i0){
   }
   const V = Array.from({length: N}, (_, k) => uv.h[i0 + k]);
   const step = 46, padL = 26, padR = 26;   // wie die Temperatur: Stunden stehen untereinander
-  const W = padL + padR + step * (N - 1), H = 240;
+  const W = padL + padR + step * (N - 1), H = 156;
   svg.setAttribute('width', W);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = k => padL + k * step;
-  const yTop = 30, yBot = 196, yTime = 228;
+  const yTop = 22, yBot = 120, yTime = 144;
   const vMax = Math.max(6.5, ...V.map(v => (v ?? 0) * 1.15 + .5));
   const y = v => yBot - Math.min(v, vMax) / vMax * (yBot - yTop);
   const css = getComputedStyle(document.documentElement);
@@ -3470,7 +3468,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 42;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 43;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
