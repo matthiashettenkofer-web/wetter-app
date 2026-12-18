@@ -659,3 +659,15 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .src-map dt{font-weight:700;margin-top:10px}
 .src-map dt:first-child{margin-top:0}
 .src-map dd{margin:2px 0 0;color:var(--mute);line-height:1.4}
+/* zugeschaltete Grafiken ohne Zusammenfassung (Werte zeigt das Antippen) */
+.pane-add .rain-head,.pane-add .verdict{display:none}
+/* Quellenzeile einzeilig: Text gekürzt, „Details“ immer sichtbar */
+.src{display:flex;gap:8px;align-items:baseline}
+.src .src-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src .src-more{flex:none}
+.src:empty{display:none}
+/* Erklärtexte der Zusatzgrafiken erst nach Tipp auf die Überschrift */
+.card .pane-add:not(.show-hint) > .hint{display:none}
+.pane-add > .pane-h{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.pane-add > .pane-h::after{content:"i";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;font-size:11px;font-weight:800;font-style:normal;opacity:.45}
+.pane-add.show-hint > .pane-h::after{opacity:.9}
