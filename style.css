@@ -711,7 +711,6 @@ html.app-mode .hero{padding-top:calc(max(var(--sat),20px) + 14px)}
 .addons .tab::before,.addons .tab.on::before{content:none}
 .addons .tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(10,20,40,.14)}
 /* Tage: ohne Datumszeile, Regen nur Menge, Tendenz als feine Linie */
-.days .ddate{display:none}
 .days .drain > span{display:none}
 .trend-sep{background:none;border-top:1px dashed var(--line);border-radius:0;margin:6px 0 0;padding:8px 0 4px;font-size:12px;font-weight:600}
 /* Standard-Design: Rahmen statt Schatten */
