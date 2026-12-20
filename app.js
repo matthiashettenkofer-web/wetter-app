@@ -940,7 +940,7 @@ function drawHours(d, i0){
     if(wet){
       const col = s.snow > 0.05 ? 'var(--snow)' : 'var(--rain)';
       const h = Math.max(3, Math.min(s.p, pMax) / pMax * (yRB - yRT));
-      o += `<rect x="${x(k) - 12}" y="${yRB - h}" width="24" height="${h}" rx="4" fill="${col}"/>`;
+      o += `<rect x="${x(k) - 5}" y="${yRB - h}" width="10" height="${h}" rx="2" fill="${col}"/>`;
       if(s.p >= 0.2) o += `<text x="${x(k)}" y="${yRB - h - 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${col}">${fmt1(s.p)}</text>`;
     }
     if(s.pr != null && s.pr >= .1) o += `<text x="${x(k)}" y="${yPr}" text-anchor="middle" font-size="11" font-weight="${s.pr >= .5 ? 800 : 600}" fill="${s.pr >= .5 ? 'var(--rain)' : mute}">${Math.round(s.pr * 100)} %</text>`;
@@ -966,7 +966,9 @@ function drawRain(d, i0){
   const x = k => padL + k * step;
   const yTop = 26, yBot = 128, yTime = 150;   // ein Feld: Balken = Menge, Linie = Wahrscheinlichkeit
   const yPr = v => yBot - v * (yBot - yTop);
-  const pMax = Math.max(1, ...S.map(s => s.pmax ?? 0));
+  // Mengenskala links: runde Obergrenze, damit 0 / Mitte / oben glatte Werte sind
+  const rawMax = Math.max(...S.map(s => s.pmax ?? 0));
+  const pMax = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50].find(v => v >= rawMax) ?? Math.ceil(rawMax / 10) * 10;
   const yMm = v => yBot - Math.min(v, pMax) / pMax * (yBot - yTop);
   const css = getComputedStyle(document.documentElement);
   const mute = css.getPropertyValue('--mute').trim() || '#667';
@@ -978,15 +980,20 @@ function drawRain(d, i0){
   }
   [0, .5, 1].forEach(v => {
     o += `<line x1="${padL - step/2}" y1="${yPr(v)}" x2="${W - padR + step/2}" y2="${yPr(v)}" stroke="${line}" stroke-dasharray="${v === 0 ? '' : '3 4'}"/>`;
-    o += `<text class="yax" x="${W - 4}" y="${yPr(v) + (v === 1 ? 12 : -3)}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v * 100} %</text>`;
+    const ly = yPr(v) + (v === 1 ? 12 : -3);
+    o += `<text class="yax" x="${W - 4}" y="${ly}" text-anchor="end" font-size="11" font-weight="700" fill="${mute}">${v * 100} %</text>`;
+    o += `<text class="yax" x="3" y="${ly}" font-size="11" font-weight="800" fill="var(--rain)">${fmt1(pMax * v).replace(',0', '')}${v === 1 ? ' mm' : ''}</text>`;
   });
-  o += `<text x="${padL - 14}" y="14" font-size="11" font-weight="700" fill="${mute}">Balken: Menge mm/h (oben = ${fmt1(pMax)} mm) · Linie: Wahrscheinlichkeit</text>`;
+  // feine Balken = Menge je Stunde (Mittel); dünner Strich darüber bis zum Modell mit der größten Menge
   S.forEach((s, k) => {
     if(s.pmax == null || s.pmax < RAIN_MM) return;
     const col = s.snow > 0.05 ? 'var(--snow)' : 'var(--rain)';
-    const h = Math.max(2, yBot - yMm(s.p ?? 0));
-    o += `<rect x="${x(k) - step * .34}" y="${yBot - h}" width="${step * .68}" height="${h}" rx="3" fill="${col}" opacity=".8"/>`;
-    o += `<line x1="${x(k) - step * .3}" y1="${yMm(s.pmax)}" x2="${x(k) + step * .3}" y2="${yMm(s.pmax)}" stroke="${col}" stroke-width="2" opacity=".55"/>`;
+    const h = Math.max(2, yBot - yMm(s.p ?? 0)), yTopBar = yBot - h, yMx = yMm(s.pmax);
+    if(yMx < yTopBar - 3){
+      o += `<line x1="${x(k)}" y1="${yTopBar}" x2="${x(k)}" y2="${yMx}" stroke="${col}" stroke-width="1.5" opacity=".5"/>`;
+      o += `<line x1="${x(k) - 4}" y1="${yMx}" x2="${x(k) + 4}" y2="${yMx}" stroke="${col}" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>`;
+    }
+    o += `<rect x="${x(k) - 5}" y="${yTopBar}" width="10" height="${h}" rx="2" fill="${col}"/>`;
   });
   const pts = S.map((s, k) => s.pr == null ? null : [x(k), yPr(s.pr)]).filter(Boolean);
   if(pts.length){
@@ -1017,7 +1024,7 @@ function drawRain(d, i0){
     <div><b>${fmt1(sum)} mm</b><span>${snow ? 'Niederschlag (teils Schnee)' : 'Niederschlag'} in 24 h${perSum.length > 1 && Math.max(...perSum) >= 0.1 ? ` · Modelle ${fmt1(Math.min(...perSum))}–${fmt1(Math.max(...perSum))} mm` : ''}</span></div>
     <div><b>${Math.round(maxP * 100)} %</b><span>${maxP >= .05 ? `Regenrisiko, Höchstwert ${d.times[i0 + best].slice(0, 10) !== d.times[i0].slice(0, 10) ? 'morgen ' : ''}gegen ${+hh(d.times[i0 + best])} Uhr` : 'Regenrisiko in 24 h'}</span></div>`;
   const mosTxt = d.mos && d.models.includes('dwd_mosmix') ? ` Grün gestrichelt: Regenwahrscheinlichkeit laut DWD MOSMIX${d.mos.station ? ` (Station ${d.mos.station.name}, ${d.mos.station.dist} km entfernt)` : ''}.` : '';
-  $('rainHint').textContent = (useEns(d)
+  $('rainHint').textContent = 'Links die Menge in mm je Stunde: Balken = Mittel der Modelle, dünner Strich darüber = Modell mit der größten Menge. Rechts die Wahrscheinlichkeit (Linie). ' + (useEns(d)
     ? `Wahrscheinlichkeit = Anteil von ${d.ens.n} Ensemble-Läufen (DWD ICON-EPS und ECMWF-Ensemble), die in der Stunde mindestens 0,1 mm berechnen. Ein Ensemble rechnet dasselbe Modell vielfach mit leicht veränderten Startwerten.`
     : `Wahrscheinlichkeit = Anteil der ${d.models.length > 1 ? d.models.length + ' gewählten Modelle' : 'gewählten Modelle'}, die mindestens 0,1 mm berechnen.${d.models.length === 1 ? ' Bei nur einem Modell gibt es nur 0 % oder 100 %.' : ''}${d.filtered ? ' Für die Ensemble-Wahrscheinlichkeit oben „Alle“ wählen.' : ''}`) + mosTxt;
 }
@@ -3600,7 +3607,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 49;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 50;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
