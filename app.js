@@ -469,7 +469,55 @@ function load(force = false){
   loadRun = loadNow(force).finally(() => { loadRun = null; if(loadAgain){ loadAgain = false; load(true); } });
   return loadRun;
 }
-let lastLoad = 0, loadInfo = null;
+let lastLoad = 0, loadInfo = null, loadSeq = 0;
+/* Teilausfälle: Nach dem Aufwachen ist das Netz oft noch nicht bereit, dann fehlen einzelne Modelle.
+   Nur die fehlenden Abrufe werden wiederholt, mit wachsendem Abstand und höchstens viermal. */
+const REFILL_S = [2, 8, 30, 120], PARTIAL_MIN = 2, KEEP_FULL_H = 3;
+// dauerhaft: Anfrage abgelehnt (z. B. Ort außerhalb des Modellgebiets) oder keine Station; 408 und 429 sind vorübergehend
+const permanent = e => /HTTP 4(?!08|29)\d\d|keine Station/.test(e?.message || '');
+const missing = jobs => jobs.filter(j => !j.data && !permanent(j.err));
+const cacheKey = loc => `wx.cache.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
+const runJobs = jobs => Promise.all(jobs.map(j => j.run().then(d => { j.data = d; j.err = null; }, e => { j.err = e; })));
+function showJobs(jobs, key, sig){
+  const mj = jobs.filter(j => j.kind === 'model');
+  const ok = mj.filter(j => j.data?.hourly?.time || j.data?.weather).map(j => ({m: j.m, d: j.data}));
+  if(!ok.some(o => o.d.hourly?.time)) throw new Error('Keine Daten');
+  const failed = mj.filter(j => j.err).map(j => j.m.name), partial = missing(jobs).length > 0;
+  // Ein vollständigerer, noch junger Stand ist besser als eine Vorhersage aus wenigen Modellen
+  const old = store.get(key, null);
+  if(partial && old?.sig === sig && old.models?.length > ok.length && Date.now() - old.at < KEEP_FULL_H * 3600e3){
+    loadInfo = {at: Date.now(), ok: false, msg: `nur ${ok.length} von ${mj.length} Modellen`};
+    setStamp(stampText(old) + ' · nicht erreichbar: ' + failed.join(', ') + ', zeige letzten Stand', true);
+    return;
+  }
+  const merged = merge(ok);
+  merged.at = Date.now();
+  merged.sig = sig;
+  merged.failed = failed;
+  merged.partial = partial;
+  const ens = jobs.filter(j => j.kind === 'ens' && j.data);
+  merged.ens = ensProb(ens.map(j => j.data), merged.times, merged.days);
+  if(merged.ens) merged.ens.src = ens.map(j => j.id);
+  merged.uv = uvSeries(jobs.find(j => j.kind === 'uv').data, merged.times, merged.days);
+  pruneCache();
+  store.set(key, merged);
+  lastLoad = Date.now();
+  loadInfo = {at: Date.now(), ok: true, msg: `${ok.length} Modelle`};
+  render(merged);
+}
+async function refill(jobs, key, sig, seq){
+  for(const s of REFILL_S){
+    if(!missing(jobs).length) return;
+    await new Promise(r => setTimeout(r, s * 1000));
+    // neuer Abruf gestartet oder Ort gewechselt → aufhören
+    const stop = () => seq !== loadSeq || !curLoc() || cacheKey(curLoc()) !== key;
+    if(stop()) return;
+    const todo = missing(jobs);
+    await runJobs(todo);
+    if(stop()) return;
+    if(todo.some(j => j.data)) try{ showJobs(jobs, key, sig); }catch(e){ console.error(e); }
+  }
+}
 async function loadNow(force = false){
   if(cur === -1 && (force || !gpsLoc || Date.now() - (gpsLoc.at || 0) > GPS_MIN * 60e3)){
     if(gpsLoc){
@@ -486,37 +534,27 @@ async function loadNow(force = false){
   $('locGps').toggleAttribute('hidden', cur !== -1);
   if(!alerts || alerts.key !== `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`){ alerts = null; renderWarn(); }
   loadAlerts(loc, force);
-  const key = `wx.cache.${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
+  const key = cacheKey(loc);
   const cached = store.get(key, null);
   const models = activeModels();
   const sig = 'd' + DAYS + ':' + HOURLY.split(',').length + '/' + DAILY.split(',').length + ':' + [...models.map(m => m.id)].sort().join(',');
   if(cached && cached.sig === sig){
     let ok = !!(cached.H && cached.D) && HOURLY.split(',').every(v => cached.H[v]) && DAILY.split(',').every(v => cached.D[v]);
     try{ render(cached); }catch(e){ console.error(e); ok = false; store.set(key, null); }
-    if(ok && !force && Date.now() - cached.at < STALE_MIN * 60e3) return;   // unvollständig → immer neu abrufen
+    if(ok && !force && Date.now() - cached.at < (cached.partial ? PARTIAL_MIN : STALE_MIN) * 60e3) return;   // unvollständig → immer neu abrufen
   }
   $('refreshBtn').classList.add('spin');
   loadInfo = {at: Date.now(), ok: null, msg: 'läuft'};
   try{
-    const ensP = Promise.allSettled(ENS_MODELS.map(id => fetchEns(loc, id)));
-    const uvP = fetchUV(loc).catch(() => null);
-    const res = await Promise.allSettled(models.map(m => m.src === 'mosmix' ? fetchMosmix(loc) : fetchModel(loc, m.id)));
-    const ok = [];
-    res.forEach((r, i) => { if(r.status === 'fulfilled' && (r.value?.hourly?.time || r.value?.weather)) ok.push({m: models[i], d: r.value}); });
-    if(!ok.some(o => o.d.hourly?.time)) throw new Error('Keine Daten');
-    const merged = merge(ok);
-    merged.at = Date.now();
-    merged.sig = sig;
-    merged.failed = res.map((r, i) => r.status === 'rejected' ? models[i].name : null).filter(Boolean);
-    const ensR = await ensP, ens = ensR.filter(r => r.status === 'fulfilled').map(r => r.value);
-    merged.ens = ensProb(ens, merged.times, merged.days);
-    if(merged.ens) merged.ens.src = ENS_MODELS.filter((_, i) => ensR[i].status === 'fulfilled');
-    merged.uv = uvSeries(await uvP, merged.times, merged.days);
-    pruneCache();
-    store.set(key, merged);
-    lastLoad = Date.now();
-    loadInfo = {at: Date.now(), ok: true, msg: `${ok.length} Modelle`};
-    render(merged);
+    const jobs = [
+      ...models.map(m => ({kind: 'model', m, run: () => m.src === 'mosmix' ? fetchMosmix(loc) : fetchModel(loc, m.id)})),
+      ...ENS_MODELS.map(id => ({kind: 'ens', id, run: () => fetchEns(loc, id)})),
+      {kind: 'uv', run: async () => { const u = await fetchUV(loc); if(!u.cams && !u.gfs) throw new Error('UV: keine Daten'); return u; }}
+    ];
+    const seq = ++loadSeq;
+    await runJobs(jobs);
+    showJobs(jobs, key, sig);
+    refill(jobs, key, sig, seq);   // fehlende Teile im Hintergrund nachholen
   }catch(e){
     loadInfo = {at: Date.now(), ok: false, msg: e?.name === 'AbortError' ? 'Zeitüberschreitung' : (e?.message || String(e))};
     if(!cached) showError('Vorhersage konnte nicht geladen werden (' + loadInfo.msg + '). Bitte Internetverbindung prüfen.');
@@ -642,7 +680,7 @@ const compass = deg => deg == null ? '' : ['N','NO','O','SO','S','SW','W','NW'][
 function setStamp(t, warn){ $('stamp').textContent = warn ? t : ''; $('stamp').hidden = !warn; $('stampMore').textContent = t; }
 function stampText(d){
   const t = new Date(d.at);
-  return `Stand ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} · ${d.models.length} Modelle`;
+  return `Stand ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} · ${d.models.length} ${d.models.length === 1 ? 'Modell' : 'Modelle'}`;
 }
 function showError(msg){
   $('nowCond').textContent = msg;
@@ -3607,7 +3645,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 51;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 52;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
