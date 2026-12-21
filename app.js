@@ -3607,7 +3607,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 50;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 51;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
