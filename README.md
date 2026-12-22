@@ -16,7 +16,7 @@ und deren Mittelwert samt Streuung.
 - Aktivitäten: Stundenleiste (6–21 Uhr, ein Kästchen je Stunde) mit bester Zeit für Radfahren, Joggen, Spazieren, Wäsche, Grillen, Garten (heute bis übermorgen)
 - Wetter-Details: Luftqualität (CAMS, Europäischer Luftqualitätsindex), Gewitterrisiko (CAPE), Schwüle, Nebel und Sicht, Luftdruckverlauf, Tageslänge, Mondphase
 - Orte im Vergleich: alle gespeicherten Orte für 3 Tage nebeneinander
-- Trefferquote am Ort: Die App speichert täglich die Modellvorhersagen und vergleicht sie mit Messwerten der nächsten DWD-Station (Bright Sky); auf Wunsch gewichtet der Mittelwert danach
+- „Wie gut lagen die Modelle bisher?“: Die App speichert täglich die Modellvorhersagen und vergleicht sie mit Messwerten der nächsten DWD-Station (Bright Sky); auf Wunsch gewichtet der Mittelwert danach
 - Reihenfolge der Bereiche in den Einstellungen festlegbar, Bereiche ausblendbar
 - Pollenflug: Gefahrenindex des DWD (heute bis übermorgen, Region automatisch oder wählbar), sonst CAMS-Pollen über Open-Meteo; DWD-Pollenkarte in den Vorhersagekarten
 - UV-Index nach WHO-Stufen: CAMS (Copernicus) für 5 Tage, danach NOAA GFS, über Open-Meteo
@@ -25,7 +25,7 @@ und deren Mittelwert samt Streuung.
 - Aufgeräumte Startseite: Warnung (nur wenn vorhanden), 48 Stunden (Temperatur mit Einzelmodellen, darunter Niederschlag, Wolken (Bewölkung mit Modellspanne und Sonnenschein je Stunde), Wind und UV einzeln zuschaltbar; alle Grafiken im gleichen Maßstab, sie wischen gemeinsam), 14 Tage und Kacheln „Auf einen Blick“ (Glätte/Schnee, Wind, Pollen, UV nur wenn relevant; Anziehen, Aktivitäten, Details). Antippen öffnet die Vollansicht als Blatt von unten
 - Tag antippen: Stundenverlauf des Tages und Werte der einzelnen Modelle
 - Nächste Tage, Ansicht „Verlauf“: unter den Tagesspalten (gleicher Maßstab, wischt mit) je Stunde Niederschlag je Stunde (Balken) und Wahrscheinlichkeit (Linie), Sonnenschein in Minuten je Stunde, Bewölkung in Prozent (Mittel und Spanne der Modelle, je Tag „heiter“, „wolkig“ … mit Tagesmittel 8–16 Uhr), darunter Tagessummen, Sonnenstunden, Sonnenauf- und -untergang
-- „Mehr“: Modelle & Qualität (Modellauswahl, Einigkeit, Trefferquote, Ortsvergleich), Einstellungen, Wetterdienste erklärt, Teilen, Quellen
+- „Mehr“: Modelle & Qualität (Modellauswahl, Einigkeit, bisherige Genauigkeit, Ortsvergleich), Einstellungen, Wetterdienste erklärt, Teilen, Quellen
 - In den Einstellungen lässt sich jeder Bereich zurück auf die Startseite holen
 - Vom Home-Bildschirm gestartet (App-Modus): Reiterleiste unten (Wetter, Karten, Rückblick, Orte, Mehr), Aktualisieren oben rechts
 - Lange Erklärtexte sind auf zwei Zeilen gekürzt, Antippen zeigt den ganzen Text

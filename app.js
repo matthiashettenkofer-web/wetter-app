@@ -2301,7 +2301,7 @@ if('IntersectionObserver' in window){
 }else initMap();
 
 /* ================= Reihenfolge der Bereiche ================= */
-const SECS = [['warn', 'Warnungen', 1], ['chips', 'Modell-Auswahl', 0], ['hours', 'Nächste 48 Stunden', 1], ['days', 'Nächste Tage', 1], ['tiles', 'Kacheln „Auf einen Blick“', 1], ['winter', 'Winter & Glätte', 0], ['act', 'Aktivitäten', 0], ['detail', 'Wetter-Details', 0], ['pollen', 'Pollenflug', 0], ['compare', 'Orte im Vergleich', 0], ['agree', 'Einigkeit der Modelle', 0], ['verify', 'Trefferquote am Ort', 0]];
+const SECS = [['warn', 'Warnungen', 1], ['chips', 'Modell-Auswahl', 0], ['hours', 'Nächste 48 Stunden', 1], ['days', 'Nächste Tage', 1], ['tiles', 'Kacheln „Auf einen Blick“', 1], ['winter', 'Winter & Glätte', 0], ['act', 'Aktivitäten', 0], ['detail', 'Wetter-Details', 0], ['pollen', 'Pollenflug', 0], ['compare', 'Orte im Vergleich', 0], ['agree', 'Einigkeit der Modelle', 0], ['verify', 'Wie gut lagen die Modelle bisher?', 0]];
 function secOrder(){
   const known = SECS.map(s => s[0]);
   const o = store.get('wx.order2', []).filter(x => known.includes(x.id));
@@ -3317,13 +3317,16 @@ function renderVerify(){
   const S = verifyStats(V), name = id => id === '_mean' ? 'Mittel aller Modelle' : MODELS.find(m => m.id === id)?.name || id;
   const days = Object.keys(V.obs).filter(dd => V.f[dd]).length;
   const ids = Object.keys(S).sort((a, b) => (S[a][1].n ? S[a][1].e / S[a][1].n : 99) - (S[b][1].n ? S[b][1].e / S[b][1].n : 99));
-  const f1 = (s, k) => s[k].n ? fmt1(s[k].e / s[k].n) + '°' : '–';
+  const f1 = (s, k) => s[k].n ? (s[k].e / s[k].n).toFixed(1).replace('.', ',') + '°' : '–';
   const rows = ids.map((id, i) => { const s = S[id]; return `<tr${id === '_mean' ? ' class="mean"' : ''}><td>${id === '_mean' ? '' : i + 1 - (ids.slice(0, i).includes('_mean') ? 1 : 0)}</td><td>${esc(name(id))}</td><td>${f1(s, 1)}</td><td>${f1(s, 3)}</td><td>${s.hn ? r0(s.hit / s.hn * 100) + ' %' : '–'}</td><td>${s[1].n}</td></tr>`; }).join('');
   const can = !!LW;
-  box.innerHTML = (days ? `<div class="scroll"><table class="verify-table"><thead><tr><th>#</th><th>Modell</th><th>Fehler morgen</th><th>in 3 Tagen</th><th>Regen ja/nein</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`
+  // Klartext über der Tabelle: das Modell auf Platz 1
+  const top = ids.find(id => id !== '_mean' && S[id][1].n), tn = top ? S[top][1].n : 0;
+  const lead = top ? `<p class="ok-line">Bisher am genauesten: <b>${esc(name(top))}</b>, im Schnitt ${f1(S[top], 1)} daneben (${tn} ${tn === 1 ? 'Tag' : 'Tage'}).${tn < 14 ? ' Noch wenig aussagekräftig, verlässlich nach etwa 2 bis 3 Wochen.' : ''}</p>` : '';
+  box.innerHTML = (days ? lead + `<div class="scroll"><table class="verify-table"><thead><tr><th rowspan="2">#</th><th rowspan="2">Modell</th><th colspan="2" class="grp">Abweichung</th><th rowspan="2" class="num">Regen<br>richtig</th><th rowspan="2" class="num">Tage</th></tr><tr><th class="num">1 Tag<br>vorher</th><th class="num">3 Tage<br>vorher</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="ok-line">Sammle Daten seit ${dayShort(V.since)}: Die App merkt sich jeden Tag die Vorhersagen für die nächsten 3 Tage und vergleicht sie später mit den Messwerten.</p>`)
-    + `<label class="toggle-line"><input type="checkbox" id="autoW" ${autoW && can ? 'checked' : ''} ${can ? '' : 'disabled'}> Mittelwert nach dieser Trefferquote gewichten${can ? '' : ' (ab 10 ausgewerteten Tagen)'}</label>`
-    + `<p class="hint">Fehler = mittlere Abweichung von Höchst- und Tiefstwert in Grad (kleiner ist besser). „Regen ja/nein“: wie oft das Modell richtig lag, ob mindestens 1 mm fällt. Messwerte: nächstgelegene DWD-Station über Bright Sky${V.station ? ': ' + esc(V.station) : ''}. Aussagekräftig ab etwa 2–3 Wochen; ${days} Tag${days === 1 ? '' : 'e'} ausgewertet.</p>`;
+    + `<label class="toggle-line"><input type="checkbox" id="autoW" ${autoW && can ? 'checked' : ''} ${can ? '' : 'disabled'}> Bisher genauere Modelle im Mittelwert stärker gewichten${can ? '' : ' (ab 10 ausgewerteten Tagen)'}</label>`
+    + `<p class="hint">Rückblick auf vergangene Tage: Abweichung = wie viel Grad die Vorhersage von Höchst- und Tiefstwert im Schnitt neben der Messung lag, wenn sie 1 oder 3 Tage vorher gerechnet wurde (kleiner ist besser). „Regen richtig“: wie oft das Modell am Vortag richtig lag, ob mindestens 1 mm fällt. Messwerte: nächstgelegene DWD-Station über Bright Sky${V.station ? ': ' + esc(V.station) : ''}. ${days} Tag${days === 1 ? '' : 'e'} ausgewertet.</p>`;
   $('autoW').onchange = e => { autoW = e.target.checked; store.set('wx.autoW', autoW); if(data) render(data); };
 }
 
@@ -3645,7 +3648,7 @@ document.addEventListener('click', async e => {
   }
 });
 
-const APP_VER = 52;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
+const APP_VER = 53;   // bei jedem Update zusammen mit dem Cache in sw.js hochzählen
 const showVer = () => {
   const t = x => new Date(x).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const pv = document.querySelector('meta[name="app-ver"]')?.content || '?';
